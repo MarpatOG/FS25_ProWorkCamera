@@ -23,6 +23,7 @@
         <action name="pwcLookRight"          category="VEHICLE" axisType="HALF"/>
         <action name="pwcKeepRotationHold"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcKeepRotationToggle" category="VEHICLE" axisType="HALF"/>
+        <action name="pwcAutoCenterToggle"   category="VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
@@ -46,6 +47,9 @@
         </actionBinding>
         <actionBinding action="pwcKeepRotationToggle">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_insert"/>
+        </actionBinding>
+        <actionBinding action="pwcAutoCenterToggle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_insert"/>
         </actionBinding>
     </inputBinding>
 

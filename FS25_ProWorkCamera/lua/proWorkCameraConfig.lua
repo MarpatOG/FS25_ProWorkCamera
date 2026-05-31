@@ -15,6 +15,7 @@ PWCGlobals = {
     defaultOutsideRotation = 0,
     defaultInsideReverseLook = false,
     defaultOutsideReverseLook = false,
+    defaultAutoCenter = false,
     defaultInsideRotationSpeed = 0.5,
     defaultOutsideRotationSpeed = 0.5
 }
@@ -29,6 +30,7 @@ local ConfigItems = {
     defaultOutsideRotation = { get = getXMLInt, set = setXMLInt },
     defaultInsideReverseLook = { get = getXMLBool, set = setXMLBool },
     defaultOutsideReverseLook = { get = getXMLBool, set = setXMLBool },
+    defaultAutoCenter = { get = getXMLBool, set = setXMLBool },
     defaultInsideRotationSpeed = { get = getXMLFloat, set = setXMLFloat },
     defaultOutsideRotationSpeed = { get = getXMLFloat, set = setXMLFloat }
 }
