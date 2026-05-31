@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<modDesc descVersion="91">
+    <author>Marpa / Codex</author>
+    <title>
+        <en>Pro Work Camera</en>
+        <ru>Pro Work Camera</ru>
+    </title>
+    <description>
+        <en><![CDATA[Pro Work Camera improves vehicle camera behavior while working: steering-based camera rotation, inside/outside modes, reverse look, quick look directions, and hold global camera direction.]]></en>
+        <ru><![CDATA[Pro Work Camera improves vehicle camera behavior while working.]]></ru>
+    </description>
+    <multiplayer supported="true"/>
+    <iconFilename>modIcon.dds</iconFilename>
+    <version>1.0.0.0</version>
+
+    <l10n filenamePrefix="l10n/modDesc_l10n"/>
+
+    <actions>
+        <action name="pwcCameraCycle"        category="VEHICLE" axisType="HALF"/>
+        <action name="pwcLookForward"        category="VEHICLE" axisType="HALF"/>
+        <action name="pwcLookBackward"       category="VEHICLE" axisType="HALF"/>
+        <action name="pwcLookLeft"           category="VEHICLE" axisType="HALF"/>
+        <action name="pwcLookRight"          category="VEHICLE" axisType="HALF"/>
+        <action name="pwcKeepRotationHold"   category="VEHICLE" axisType="HALF"/>
+        <action name="pwcKeepRotationToggle" category="VEHICLE" axisType="HALF"/>
+    </actions>
+
+    <inputBinding>
+        <actionBinding action="pwcCameraCycle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_rightbracket"/>
+        </actionBinding>
+        <actionBinding action="pwcLookForward">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_up"/>
+        </actionBinding>
+        <actionBinding action="pwcLookBackward">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_down"/>
+        </actionBinding>
+        <actionBinding action="pwcLookLeft">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_left"/>
+        </actionBinding>
+        <actionBinding action="pwcLookRight">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_right"/>
+        </actionBinding>
+        <actionBinding action="pwcKeepRotationHold">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_insert"/>
+        </actionBinding>
+        <actionBinding action="pwcKeepRotationToggle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_insert"/>
+        </actionBinding>
+    </inputBinding>
+
+    <extraSourceFiles>
+        <sourceFile filename="lua/proWorkCameraConfig.lua"/>
+        <sourceFile filename="lua/proWorkCamera.lua"/>
+        <sourceFile filename="lua/proWorkCameraRegister.lua"/>
+    </extraSourceFiles>
+</modDesc>

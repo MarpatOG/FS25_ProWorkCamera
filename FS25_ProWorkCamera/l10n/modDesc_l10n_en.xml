@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<l10n>
+    <texts>
+        <text name="input_pwcCameraCycle" text="Cycle Pro Work Camera mode"/>
+        <text name="input_pwcLookForward" text="Pro Work Camera: look forward"/>
+        <text name="input_pwcLookBackward" text="Pro Work Camera: look backward"/>
+        <text name="input_pwcLookLeft" text="Pro Work Camera: look left"/>
+        <text name="input_pwcLookRight" text="Pro Work Camera: look right"/>
+        <text name="input_pwcKeepRotationHold" text="Pro Work Camera: hold direction"/>
+        <text name="input_pwcKeepRotationToggle" text="Pro Work Camera: toggle hold direction"/>
+        <text name="pwc_mode_off" text="Pro Work Camera: off"/>
+        <text name="pwc_mode_inside" text="Pro Work Camera: inside camera"/>
+        <text name="pwc_mode_all" text="Pro Work Camera: inside and outside cameras"/>
+        <text name="pwc_keep_on" text="Pro Work Camera: hold direction on"/>
+        <text name="pwc_keep_off" text="Pro Work Camera: hold direction off"/>
+    </texts>
+</l10n>
