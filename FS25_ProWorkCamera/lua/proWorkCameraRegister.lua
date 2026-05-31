@@ -89,6 +89,10 @@ local function beforeLoadMission(mission)
 end
 
 local function init()
+    if VehicleCamera ~= nil and VehicleCamera.update ~= nil then
+        VehicleCamera.update = Utils.appendedFunction(VehicleCamera.update, proWorkCamera.vehicleCameraUpdateAppend)
+    end
+
     Mission00.load = Utils.prependedFunction(Mission00.load, beforeLoadMission)
     TypeManager.finalizeTypes = Utils.prependedFunction(TypeManager.finalizeTypes, beforeFinalizeTypes)
 end
