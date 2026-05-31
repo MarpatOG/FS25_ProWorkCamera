@@ -3,11 +3,13 @@
 --
 
 local directory = g_currentModDirectory
-local modName = g_currentModName
+local modName = g_currentModName or "FS25_ProWorkCamera"
 local specName = "proWorkCamera"
+local modSpecName = modName .. "." .. specName
 
 ProWorkCameraRegister = {}
 local ProWorkCameraRegister_mt = Class(ProWorkCameraRegister)
+local vehicleCameraOverwritten = false
 
 function ProWorkCameraRegister.new()
     local self = {}
@@ -19,13 +21,22 @@ function ProWorkCameraRegister.new()
     return self
 end
 
-local function beforeFinalizeTypes(typeManager)
+local function installVehicleCameraOverwrite()
+    if not vehicleCameraOverwritten and proWorkCamera ~= nil and VehicleCamera ~= nil and VehicleCamera.update ~= nil then
+        VehicleCamera.update = Utils.overwrittenFunction(VehicleCamera.update, proWorkCamera.vehicleCameraUpdate)
+        vehicleCameraOverwritten = true
+    end
+end
+
+local function addSpecializationToVehicleTypes(typeManager)
+    if typeManager == nil or typeManager.typeName ~= "vehicle" then
+        return
+    end
+
     if proWorkCamera == nil then
         print("Failed to add specialization proWorkCamera")
         return
     end
-
-    proWorkCamera.initSpecialization()
 
     local allTypes = typeManager:getTypes()
     for typeName, typeDef in pairs(allTypes) do
@@ -45,16 +56,14 @@ local function beforeFinalizeTypes(typeManager)
                     hasMotorized = true
                 elseif name == "wheels" then
                     hasWheels = true
-                elseif name == specName then
+                elseif name == modSpecName or name == specName then
                     hasProWorkCamera = true
                 end
             end
 
             if not hasProWorkCamera and hasDrivable and hasEnterable and hasMotorized and hasWheels then
                 print("  adding proWorkCamera to vehicleType '" .. tostring(typeName) .. "'")
-                typeDef.specializationsByName[specName] = proWorkCamera
-                table.insert(typeDef.specializationNames, specName)
-                table.insert(typeDef.specializations, proWorkCamera)
+                typeManager:addSpecialization(typeName, modSpecName)
             end
         end
     end
@@ -81,6 +90,8 @@ function ProWorkCameraRegister:draw()
 end
 
 local function beforeLoadMission(mission)
+    installVehicleCameraOverwrite()
+
     if g_proWorkCamera == nil then
         local register = ProWorkCameraRegister.new()
         getfenv(0)["g_proWorkCamera"] = register
@@ -89,12 +100,8 @@ local function beforeLoadMission(mission)
 end
 
 local function init()
-    if VehicleCamera ~= nil and VehicleCamera.update ~= nil then
-        VehicleCamera.update = Utils.overwrittenFunction(VehicleCamera.update, proWorkCamera.vehicleCameraUpdate)
-    end
-
     Mission00.load = Utils.prependedFunction(Mission00.load, beforeLoadMission)
-    TypeManager.finalizeTypes = Utils.prependedFunction(TypeManager.finalizeTypes, beforeFinalizeTypes)
+    TypeManager.validateTypes = Utils.appendedFunction(TypeManager.validateTypes, addSpecializationToVehicleTypes)
 end
 
 init()

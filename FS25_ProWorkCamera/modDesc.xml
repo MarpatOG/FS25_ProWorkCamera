@@ -15,6 +15,10 @@
 
     <l10n filenamePrefix="l10n/modDesc_l10n_"/>
 
+    <specializations>
+        <specialization name="proWorkCamera" className="proWorkCamera" filename="lua/proWorkCamera.lua"/>
+    </specializations>
+
     <actions>
         <action name="pwcCameraCycle"        category="VEHICLE" axisType="HALF"/>
         <action name="pwcLookForward"        category="VEHICLE" axisType="HALF"/>
@@ -63,7 +67,6 @@
 
     <extraSourceFiles>
         <sourceFile filename="lua/proWorkCameraConfig.lua"/>
-        <sourceFile filename="lua/proWorkCamera.lua"/>
         <sourceFile filename="lua/proWorkCameraRegister.lua"/>
     </extraSourceFiles>
 </modDesc>

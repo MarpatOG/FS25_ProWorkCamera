@@ -9,6 +9,7 @@ proWorkCamera.MODE_LIGHT = 1
 proWorkCamera.MODE_NORMAL = 2
 proWorkCamera.MODE_STRONG = 3
 
+local specName = (g_currentModName ~= nil and g_currentModName .. "." or "") .. "proWorkCamera"
 local TWO_PI = math.pi * 2
 local STATUS_TIME_MS = 3000
 local AUTO_CENTER_WAIT_MS = 800
@@ -87,7 +88,7 @@ function proWorkCamera.registerOverwrittenFunctions(vehicleType)
 end
 
 function proWorkCamera:onLoad(savegame)
-    local spec = {}
+    local spec = self["spec_" .. specName] or self.spec_proWorkCamera or {}
     self.spec_proWorkCamera = spec
 
     spec.isEntered = false
