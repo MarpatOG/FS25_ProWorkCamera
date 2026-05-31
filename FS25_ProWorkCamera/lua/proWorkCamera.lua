@@ -16,6 +16,7 @@ local AUTO_CENTER_SPEED = 0.00025
 local AUTO_CENTER_DEADZONE = math.rad(1)
 local AUTO_CENTER_STEERING_EPSILON = 0.02
 local MANUAL_ROTATION_EPSILON = 0.001
+local DIRECTION_SPEED_EPSILON = 0.2
 local CAB_PEEK_FOV_FACTOR = 0.55
 local CAB_PEEK_MIN_FOV = math.rad(10)
 local CAB_PEEK_MIN_FOV_DEG = 10
@@ -569,7 +570,6 @@ function proWorkCamera.updateDirection(vehicle, spec)
 
     if not spec.directionInitialized then
         spec.isForward = isForward
-        spec.lastForwardState = isForward
         spec.directionInitialized = true
         return
     end
@@ -583,17 +583,23 @@ function proWorkCamera.getMovementDirection(vehicle)
         speed = math.abs(vehicle:getLastSpeed() or 0)
     end
 
-    if speed < 5 and vehicle.spec_motorized ~= nil and vehicle.spec_motorized.motor ~= nil then
+    if speed < DIRECTION_SPEED_EPSILON then
+        return vehicle.spec_proWorkCamera ~= nil and vehicle.spec_proWorkCamera.isForward or true, speed, false
+    end
+
+    if vehicle.movingDirection ~= nil then
+        if vehicle.movingDirection < 0 then
+            return false, speed, true
+        elseif vehicle.movingDirection > 0 then
+            return true, speed, true
+        end
+    end
+
+    if vehicle.spec_motorized ~= nil and vehicle.spec_motorized.motor ~= nil then
         local direction = vehicle.spec_motorized.motor.currentDirection
         if direction ~= nil and direction < 0 then
             return false, speed, true
         elseif direction ~= nil and direction > 0 then
-            return true, speed, true
-        end
-    elseif vehicle.movingDirection ~= nil then
-        if vehicle.movingDirection < 0 then
-            return false, speed, true
-        elseif vehicle.movingDirection > 0 then
             return true, speed, true
         end
     end
@@ -701,9 +707,7 @@ function proWorkCamera.getSteeringFactor(vehicle, rotationMode, dt)
 end
 
 function proWorkCamera.isReverseView(vehicle, camera, newRotY)
-    local vehicleYaw = proWorkCamera.getVehicleWorldYaw(vehicle) or 0
-    local cameraYaw = proWorkCamera.getCameraWorldYaw(camera, newRotY) or vehicleYaw
-    return math.abs(normalizePi(cameraYaw - vehicleYaw)) > math.pi * 0.5
+    return math.abs(normalizePi((newRotY or camera.rotY or 0) - (camera.origRotY or 0))) > math.pi * 0.5
 end
 
 function proWorkCamera.shouldReverseLookTurn(vehicle, camera, rotY, isForward)
