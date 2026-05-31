@@ -90,7 +90,7 @@ end
 
 local function init()
     if VehicleCamera ~= nil and VehicleCamera.update ~= nil then
-        VehicleCamera.update = Utils.appendedFunction(VehicleCamera.update, proWorkCamera.vehicleCameraUpdateAppend)
+        VehicleCamera.update = Utils.overwrittenFunction(VehicleCamera.update, proWorkCamera.vehicleCameraUpdate)
     end
 
     Mission00.load = Utils.prependedFunction(Mission00.load, beforeLoadMission)
