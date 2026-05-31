@@ -13,7 +13,7 @@
     <iconFilename>modIcon.dds</iconFilename>
     <version>1.0.0.0</version>
 
-    <l10n filenamePrefix="l10n/modDesc_l10n"/>
+    <l10n filenamePrefix="l10n/modDesc_l10n_"/>
 
     <actions>
         <action name="pwcCameraCycle"        category="VEHICLE" axisType="HALF"/>
@@ -24,6 +24,8 @@
         <action name="pwcKeepRotationHold"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcKeepRotationToggle" category="VEHICLE" axisType="HALF"/>
         <action name="pwcAutoCenterToggle"   category="VEHICLE" axisType="HALF"/>
+        <action name="pwcCabPeekHold"        category="VEHICLE" axisType="HALF"/>
+        <action name="pwcCabPeekToggle"      category="VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
@@ -50,6 +52,12 @@
         </actionBinding>
         <actionBinding action="pwcAutoCenterToggle">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_insert"/>
+        </actionBinding>
+        <actionBinding action="pwcCabPeekHold">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lshift KEY_insert"/>
+        </actionBinding>
+        <actionBinding action="pwcCabPeekToggle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_insert"/>
         </actionBinding>
     </inputBinding>
 

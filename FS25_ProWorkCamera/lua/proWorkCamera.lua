@@ -11,10 +11,18 @@ proWorkCamera.MODE_STRONG = 3
 
 local TWO_PI = math.pi * 2
 local STATUS_TIME_MS = 3000
-local AUTO_CENTER_WAIT_MS = 5000
-local AUTO_CENTER_TIME_MS = 1000
-local AUTO_CENTER_MIN_SPEED = 1
+local AUTO_CENTER_WAIT_MS = 800
+local AUTO_CENTER_SPEED = 0.00025
+local AUTO_CENTER_DEADZONE = math.rad(1)
+local AUTO_CENTER_STEERING_EPSILON = 0.02
 local MANUAL_ROTATION_EPSILON = 0.001
+local CAB_PEEK_FOV_FACTOR = 0.55
+local CAB_PEEK_MIN_FOV = math.rad(10)
+local CAB_PEEK_MIN_FOV_DEG = 10
+local CAB_PEEK_SPEED = 0.0012
+local CAB_PEEK_FOV_SPEED = 0.006
+local CAB_PEEK_FOV_SPEED_DEG = 0.35
+local CAB_PEEK_OFFSET_Z = 0.35
 
 local function clamp(value, minValue, maxValue)
     return math.max(minValue, math.min(maxValue, value))
@@ -110,6 +118,13 @@ function proWorkCamera:onLoad(savegame)
     spec.autoCenterStartRotY = nil
     spec.autoCenterTargetRotY = nil
     spec.actionEvents = {}
+    spec.cabPeekHoldPressed = false
+    spec.cabPeekToggleActive = false
+    spec.cabPeekCurrentOffset = 0
+    spec.cabPeekLastAppliedOffset = 0
+    spec.cabPeekCameraNode = nil
+    spec.cabPeekOriginalFov = nil
+    spec.cabPeekCurrentFov = nil
 
     spec.insideRotationMode = PWCGlobals.defaultInsideRotation
     spec.outsideRotationMode = PWCGlobals.defaultOutsideRotation
@@ -136,6 +151,7 @@ function proWorkCamera:onPostLoad(savegame)
     spec.autoCenterEnabled = savegame.xmlFile:getValue(key .. "#autoCenterEnabled", spec.autoCenterEnabled)
     spec.insideRotationSpeed = savegame.xmlFile:getValue(key .. "#insideRotationSpeed", spec.insideRotationSpeed)
     spec.outsideRotationSpeed = savegame.xmlFile:getValue(key .. "#outsideRotationSpeed", spec.outsideRotationSpeed)
+    proWorkCamera.sanitizeSettings(spec)
 end
 
 function proWorkCamera:saveToXMLFile(xmlFile, key, usedModNames)
@@ -143,6 +159,8 @@ function proWorkCamera:saveToXMLFile(xmlFile, key, usedModNames)
     if spec == nil then
         return
     end
+
+    proWorkCamera.sanitizeSettings(spec)
 
     local base = key .. ".proWorkCamera"
     xmlFile:setValue(base .. "#insideRotationMode", spec.insideRotationMode)
@@ -169,6 +187,8 @@ function proWorkCamera:onLeaveVehicle()
         spec.isEntered = false
         spec.keepRotationPressed = false
         spec.keepRotation = false
+        spec.cabPeekHoldPressed = false
+        spec.cabPeekToggleActive = false
         proWorkCamera.resetRuntime(spec)
     end
 end
@@ -190,6 +210,8 @@ function proWorkCamera:onRegisterActionEvents(isSelected, isOnActiveVehicle)
         proWorkCamera.addAction(self, "pwcKeepRotationHold", true, false, true)
         proWorkCamera.addAction(self, "pwcKeepRotationToggle", false, true, false)
         proWorkCamera.addAction(self, "pwcAutoCenterToggle", false, true, false)
+        proWorkCamera.addAction(self, "pwcCabPeekHold", true, true, false)
+        proWorkCamera.addAction(self, "pwcCabPeekToggle", false, true, false)
     end
 end
 
@@ -215,6 +237,10 @@ function proWorkCamera:actionCallback(actionName, keyStatus, callbackState, isAn
         proWorkCamera.cycleCameraMode(self)
     elseif actionName == "pwcKeepRotationHold" then
         spec.keepRotationPressed = keyStatus >= 0.5
+    elseif actionName == "pwcCabPeekHold" then
+        spec.cabPeekHoldPressed = keyStatus >= 0.5
+    elseif actionName == "pwcCabPeekToggle" and keyStatus >= 0.5 then
+        spec.cabPeekToggleActive = not spec.cabPeekToggleActive
     elseif actionName == "pwcKeepRotationToggle" and keyStatus >= 0.5 then
         if spec.currentCameraIsInside then
             spec.keepRotationToggleInside = not spec.keepRotationToggleInside
@@ -313,6 +339,7 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
         return
     end
 
+    proWorkCamera.sanitizeSettings(spec)
     proWorkCamera.updateStatus(spec, dt)
 
     local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
@@ -347,6 +374,8 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
         proWorkCamera.switchCamera(self, spec, camera, cameraIndex)
     end
 
+    proWorkCamera.updateCabPeek(spec, camera, dt)
+
     local keepRotation = spec.keepRotationPressed or (isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside)
     spec.keepRotation = keepRotation
 
@@ -377,7 +406,9 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
     end
 
     if reverseLook and not keepRotation and spec.lastForwardState ~= spec.isForward then
-        spec.baseCameraRotY = (spec.baseCameraRotY or 0) + math.pi
+        if proWorkCamera.shouldReverseLookTurn(self, camera, spec.baseCameraRotY or camera.rotY or 0, spec.isForward) then
+            spec.baseCameraRotY = (spec.baseCameraRotY or 0) + math.pi
+        end
         spec.lastForwardState = spec.isForward
     end
 
@@ -412,6 +443,86 @@ function proWorkCamera.getCurrentCamera(vehicle)
     return camera, cameraIndex
 end
 
+function proWorkCamera.sanitizeSettings(spec)
+    spec.insideRotationMode = clamp(tonumber(spec.insideRotationMode) or tonumber(PWCGlobals.defaultInsideRotation) or proWorkCamera.MODE_OFF, proWorkCamera.MODE_OFF, proWorkCamera.MODE_STRONG)
+    spec.outsideRotationMode = clamp(tonumber(spec.outsideRotationMode) or tonumber(PWCGlobals.defaultOutsideRotation) or proWorkCamera.MODE_OFF, proWorkCamera.MODE_OFF, proWorkCamera.MODE_STRONG)
+    spec.insideRotationSpeed = tonumber(spec.insideRotationSpeed) or tonumber(PWCGlobals.defaultInsideRotationSpeed) or 0.5
+    spec.outsideRotationSpeed = tonumber(spec.outsideRotationSpeed) or tonumber(PWCGlobals.defaultOutsideRotationSpeed) or 0.5
+    spec.insideReverseLook = spec.insideReverseLook == true
+    spec.outsideReverseLook = spec.outsideReverseLook == true
+    spec.peekMode = spec.peekMode ~= false
+    spec.autoCenterEnabled = spec.autoCenterEnabled == true
+end
+
+function proWorkCamera.restoreCabPeek(spec)
+    local node = spec.cabPeekCameraNode
+    if node ~= nil and spec.cabPeekOriginalFov ~= nil and type(setFov) == "function" then
+        pcall(setFov, node, spec.cabPeekOriginalFov)
+    end
+
+    local lastOffset = spec.cabPeekLastAppliedOffset or 0
+    if node ~= nil and lastOffset ~= 0 then
+        local x, y, z = getTranslation(node)
+        setTranslation(node, x, y, z - lastOffset)
+    end
+
+    spec.cabPeekCameraNode = nil
+    spec.cabPeekOriginalFov = nil
+    spec.cabPeekCurrentFov = nil
+    spec.cabPeekCurrentOffset = 0
+    spec.cabPeekLastAppliedOffset = 0
+end
+
+function proWorkCamera.updateCabPeek(spec, camera, dt)
+    if camera == nil or camera.isInside ~= true or camera.cameraNode == nil then
+        proWorkCamera.restoreCabPeek(spec)
+        return
+    end
+
+    local node = camera.cameraNode
+    if spec.cabPeekCameraNode ~= nil and spec.cabPeekCameraNode ~= node then
+        proWorkCamera.restoreCabPeek(spec)
+    end
+
+    spec.cabPeekCameraNode = node
+    local isCabPeekActive = spec.cabPeekHoldPressed == true or spec.cabPeekToggleActive == true
+
+    if type(getFov) == "function" and type(setFov) == "function" then
+        local ok, currentFov = pcall(getFov, node)
+        if ok and currentFov ~= nil then
+            if spec.cabPeekOriginalFov == nil then
+                spec.cabPeekOriginalFov = currentFov
+                spec.cabPeekCurrentFov = currentFov
+            end
+
+            local originalFov = spec.cabPeekOriginalFov or currentFov
+            local isDegrees = originalFov > math.pi
+            local minFov = isDegrees and CAB_PEEK_MIN_FOV_DEG or CAB_PEEK_MIN_FOV
+            local speed = isDegrees and CAB_PEEK_FOV_SPEED_DEG or CAB_PEEK_FOV_SPEED
+            local targetFov = isCabPeekActive and math.max(minFov, originalFov * CAB_PEEK_FOV_FACTOR) or originalFov
+            local maxChange = speed * dt
+            local newFov = currentFov + clamp(targetFov - currentFov, -maxChange, maxChange)
+            pcall(setFov, node, newFov)
+            spec.cabPeekCurrentFov = newFov
+        end
+    end
+
+    local targetOffset = isCabPeekActive and CAB_PEEK_OFFSET_Z or 0
+    local currentOffset = spec.cabPeekCurrentOffset or 0
+    local maxChange = CAB_PEEK_SPEED * dt
+    local newOffset = currentOffset + clamp(targetOffset - currentOffset, -maxChange, maxChange)
+    if math.abs(newOffset) < 0.00001 then
+        newOffset = 0
+    end
+
+    local x, y, z = getTranslation(node)
+    local baseZ = z - (spec.cabPeekLastAppliedOffset or 0)
+    setTranslation(node, x, y, baseZ + newOffset)
+
+    spec.cabPeekCurrentOffset = newOffset
+    spec.cabPeekLastAppliedOffset = newOffset
+end
+
 function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
     if spec.lastCameraIndex ~= nil and spec.baseCameraRotY ~= nil and spec.lastCameraRotY ~= nil then
         local oldCamera = vehicle.spec_enterable.cameras[spec.lastCameraIndex]
@@ -436,6 +547,7 @@ function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
 end
 
 function proWorkCamera.resetRuntime(spec)
+    proWorkCamera.restoreCabPeek(spec)
     spec.lastCameraIndex = nil
     spec.baseCameraRotY = nil
     spec.lastCameraRotY = nil
@@ -522,40 +634,37 @@ function proWorkCamera.updateAutoCenter(vehicle, spec, camera, newRotY, keepRota
         return newRotY
     end
 
-    local isForward, speed, isReliable = proWorkCamera.getMovementDirection(vehicle)
-    if not isReliable or not isForward or speed <= AUTO_CENTER_MIN_SPEED then
+    if math.abs(spec.lastSteeringFactor or 0) > AUTO_CENTER_STEERING_EPSILON then
         proWorkCamera.resetAutoCenter(spec)
         return newRotY
     end
 
-    if not spec.autoCenterActive then
-        spec.autoCenterWaitTimer = spec.autoCenterWaitTimer + dt
-        if spec.autoCenterWaitTimer < AUTO_CENTER_WAIT_MS then
-            return newRotY
-        end
-
-        spec.autoCenterActive = true
-        spec.autoCenterTimer = 0
-        spec.autoCenterStartRotY = newRotY
-        spec.autoCenterTargetRotY = camera.origRotY or 0
+    spec.autoCenterWaitTimer = (spec.autoCenterWaitTimer or 0) + dt
+    if spec.autoCenterWaitTimer < AUTO_CENTER_WAIT_MS then
+        return newRotY
     end
 
-    spec.autoCenterTimer = math.min(spec.autoCenterTimer + dt, AUTO_CENTER_TIME_MS)
-    local progress = spec.autoCenterTimer / AUTO_CENTER_TIME_MS
-    progress = progress * progress * (3 - 2 * progress)
-    local startRotY = spec.autoCenterStartRotY or newRotY
-    local targetRotY = spec.autoCenterTargetRotY or camera.origRotY or 0
-    newRotY = startRotY + normalizePi(targetRotY - startRotY) * progress
+    local targetRotY = proWorkCamera.getAutoCenterTargetRotY(camera, newRotY)
+    local offset = normalizePi(targetRotY - newRotY)
+    if math.abs(offset) <= AUTO_CENTER_DEADZONE then
+        return newRotY
+    end
+
+    local maxChange = AUTO_CENTER_SPEED * dt
+    newRotY = newRotY + clamp(offset, -maxChange, maxChange)
     spec.baseCameraRotY = newRotY
 
-    if spec.autoCenterTimer >= AUTO_CENTER_TIME_MS then
-        spec.autoCenterActive = false
-        spec.autoCenterWaitTimer = 0
-        spec.autoCenterStartRotY = nil
-        spec.autoCenterTargetRotY = nil
+    return newRotY
+end
+
+function proWorkCamera.getAutoCenterTargetRotY(camera, rotY)
+    local forwardRotY = camera.origRotY or 0
+    local backwardRotY = forwardRotY + math.pi
+    if math.abs(normalizePi(backwardRotY - rotY)) < math.abs(normalizePi(forwardRotY - rotY)) then
+        return backwardRotY
     end
 
-    return newRotY
+    return forwardRotY
 end
 
 function proWorkCamera.getSteeringFactor(vehicle, rotationMode, dt)
@@ -595,6 +704,11 @@ function proWorkCamera.isReverseView(vehicle, camera, newRotY)
     local vehicleYaw = proWorkCamera.getVehicleWorldYaw(vehicle) or 0
     local cameraYaw = proWorkCamera.getCameraWorldYaw(camera, newRotY) or vehicleYaw
     return math.abs(normalizePi(cameraYaw - vehicleYaw)) > math.pi * 0.5
+end
+
+function proWorkCamera.shouldReverseLookTurn(vehicle, camera, rotY, isForward)
+    local isReverseView = proWorkCamera.isReverseView(vehicle, camera, rotY)
+    return (isForward and isReverseView) or (not isForward and not isReverseView)
 end
 
 function proWorkCamera.getVehicleWorldYaw(vehicle)

@@ -9,6 +9,8 @@
         <text name="input_pwcKeepRotationHold" text="Pro Work Camera: удерживать направление"/>
         <text name="input_pwcKeepRotationToggle" text="Pro Work Camera: переключить удержание направления"/>
         <text name="input_pwcAutoCenterToggle" text="Pro Work Camera: переключить автовыравнивание"/>
+        <text name="input_pwcCabPeekHold" text="Pro Work Camera: заглянуть вперед из кабины"/>
+        <text name="input_pwcCabPeekToggle" text="Pro Work Camera: переключить заглядывание вперед из кабины"/>
         <text name="pwc_mode_off" text="Pro Work Camera: выключено"/>
         <text name="pwc_mode_inside" text="Pro Work Camera: внутренняя камера"/>
         <text name="pwc_mode_all" text="Pro Work Camera: внутренняя и внешняя камеры"/>

@@ -9,6 +9,8 @@
         <text name="input_pwcKeepRotationHold" text="Pro Work Camera: hold direction"/>
         <text name="input_pwcKeepRotationToggle" text="Pro Work Camera: toggle hold direction"/>
         <text name="input_pwcAutoCenterToggle" text="Pro Work Camera: toggle auto-center"/>
+        <text name="input_pwcCabPeekHold" text="Pro Work Camera: cab peek forward"/>
+        <text name="input_pwcCabPeekToggle" text="Pro Work Camera: toggle cab peek forward"/>
         <text name="pwc_mode_off" text="Pro Work Camera: off"/>
         <text name="pwc_mode_inside" text="Pro Work Camera: inside camera"/>
         <text name="pwc_mode_all" text="Pro Work Camera: inside and outside cameras"/>

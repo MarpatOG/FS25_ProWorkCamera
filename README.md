@@ -21,6 +21,8 @@ FS25 Pro Work Camera is a Farming Simulator 25 mod that improves vehicle camera 
 - `Right Shift + Right` - look right.
 - `Insert` - hold camera direction while pressed.
 - `Left Ctrl + Insert` - toggle hold camera direction.
+- `Left Shift + Insert` - cab peek forward while pressed.
+- `Left Ctrl + Left Alt + Insert` - toggle cab peek forward.
 
 Controls can also be changed in the game's input settings.
 
