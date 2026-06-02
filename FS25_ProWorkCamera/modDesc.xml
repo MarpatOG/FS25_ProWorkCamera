@@ -27,6 +27,7 @@
         <action name="pwcLookRight"          category="VEHICLE" axisType="HALF"/>
         <action name="pwcKeepRotationHold"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcKeepRotationToggle" category="VEHICLE" axisType="HALF"/>
+        <action name="pwcRearCameraToggle"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcAutoCenterToggle"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcCabPeekHold"        category="VEHICLE" axisType="HALF"/>
         <action name="pwcCabPeekToggle"      category="VEHICLE" axisType="HALF"/>
@@ -34,7 +35,7 @@
 
     <inputBinding>
         <actionBinding action="pwcCameraCycle">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_rightbracket"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_p"/>
         </actionBinding>
         <actionBinding action="pwcLookForward">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_up"/>
@@ -49,19 +50,22 @@
             <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_right"/>
         </actionBinding>
         <actionBinding action="pwcKeepRotationHold">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_insert"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_k"/>
         </actionBinding>
         <actionBinding action="pwcKeepRotationToggle">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_insert"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_l"/>
+        </actionBinding>
+        <actionBinding action="pwcRearCameraToggle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_o"/>
         </actionBinding>
         <actionBinding action="pwcAutoCenterToggle">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_insert"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_i"/>
         </actionBinding>
         <actionBinding action="pwcCabPeekHold">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lshift KEY_insert"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_j"/>
         </actionBinding>
         <actionBinding action="pwcCabPeekToggle">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_lalt KEY_insert"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_u"/>
         </actionBinding>
     </inputBinding>
 

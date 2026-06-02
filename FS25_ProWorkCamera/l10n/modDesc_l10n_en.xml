@@ -8,6 +8,7 @@
         <text name="input_pwcLookRight" text="Pro Work Camera: look right"/>
         <text name="input_pwcKeepRotationHold" text="Pro Work Camera: hold direction"/>
         <text name="input_pwcKeepRotationToggle" text="Pro Work Camera: toggle hold direction"/>
+        <text name="input_pwcRearCameraToggle" text="Pro Work Camera: toggle rear camera"/>
         <text name="input_pwcAutoCenterToggle" text="Pro Work Camera: toggle auto-center"/>
         <text name="input_pwcCabPeekHold" text="Pro Work Camera: cab peek forward"/>
         <text name="input_pwcCabPeekToggle" text="Pro Work Camera: toggle cab peek forward"/>
@@ -18,5 +19,15 @@
         <text name="pwc_keep_off" text="Pro Work Camera: hold direction off"/>
         <text name="pwc_autocenter_on" text="Pro Work Camera: auto-center on"/>
         <text name="pwc_autocenter_off" text="Pro Work Camera: auto-center off"/>
+        <text name="pwc_status_pwc" text="PWC"/>
+        <text name="pwc_status_mode_off" text="Off"/>
+        <text name="pwc_status_mode_inside" text="Inside Camera"/>
+        <text name="pwc_status_mode_outside" text="Outside Camera"/>
+        <text name="pwc_status_mode_all" text="All Cameras"/>
+        <text name="pwc_status_autocenter" text="Autocenter"/>
+        <text name="pwc_status_rear_camera" text="Rear Camera"/>
+        <text name="pwc_status_keep" text="Keep"/>
+        <text name="pwc_status_on" text="On"/>
+        <text name="pwc_status_off" text="Off"/>
     </texts>
 </l10n>
