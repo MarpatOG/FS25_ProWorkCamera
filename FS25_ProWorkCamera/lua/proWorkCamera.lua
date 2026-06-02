@@ -12,7 +12,7 @@ proWorkCamera.MODE_STRONG = 3
 local specName = (g_currentModName ~= nil and g_currentModName .. "." or "") .. "proWorkCamera"
 local TWO_PI = math.pi * 2
 local STATUS_TIME_MS = 3000
-local SETTINGS_VERSION = 2
+local SETTINGS_VERSION = 3
 local AUTO_CENTER_WAIT_MS = 800
 local AUTO_CENTER_SPEED = 0.00025
 local AUTO_CENTER_DEADZONE = math.rad(1)

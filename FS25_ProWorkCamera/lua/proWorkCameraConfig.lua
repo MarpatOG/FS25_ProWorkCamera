@@ -6,7 +6,7 @@ ProWorkCameraConfig = {}
 local ProWorkCameraConfig_mt = Class(ProWorkCameraConfig)
 
 PWCGlobals = {
-    configVersion = 2,
+    configVersion = 3,
     cameraRotFactor = 0.5,
     cameraRotFactorReverse = 0.3,
     cameraRotTime = 0.001,
@@ -71,11 +71,15 @@ function ProWorkCameraConfig:load()
 
     delete(xmlFile)
 
-    if loadedConfigVersion == nil or loadedConfigVersion < 2 then
+    local needsMigration = loadedConfigVersion == nil or loadedConfigVersion < 3
+    if needsMigration then
         ProWorkCameraConfig.migrateLegacyDefaults()
     end
 
-    PWCGlobals.configVersion = 2
+    PWCGlobals.configVersion = 3
+    if needsMigration then
+        self:save()
+    end
 end
 
 function ProWorkCameraConfig.migrateLegacyDefaults()
