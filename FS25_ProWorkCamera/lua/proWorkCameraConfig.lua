@@ -6,22 +6,24 @@ ProWorkCameraConfig = {}
 local ProWorkCameraConfig_mt = Class(ProWorkCameraConfig)
 
 PWCGlobals = {
+    configVersion = 2,
     cameraRotFactor = 0.5,
     cameraRotFactorReverse = 0.3,
     cameraRotTime = 0.001,
     rotateWithHeadTracking = true,
     peekMode = true,
-    defaultInsideRotation = 0,
-    defaultOutsideRotation = 0,
-    defaultInsideReverseLook = false,
-    defaultOutsideReverseLook = false,
-    defaultRearCameraEnabled = true,
-    defaultAutoCenter = false,
+    defaultInsideRotation = 2,
+    defaultOutsideRotation = 2,
+    defaultInsideReverseLook = true,
+    defaultOutsideReverseLook = true,
+    defaultRearCameraEnabled = false,
+    defaultAutoCenter = true,
     defaultInsideRotationSpeed = 0.5,
     defaultOutsideRotationSpeed = 0.5
 }
 
 local ConfigItems = {
+    configVersion = { get = getXMLInt, set = setXMLInt },
     cameraRotFactor = { get = getXMLFloat, set = setXMLFloat },
     cameraRotFactorReverse = { get = getXMLFloat, set = setXMLFloat },
     cameraRotTime = { get = getXMLFloat, set = setXMLFloat },
@@ -58,6 +60,8 @@ function ProWorkCameraConfig:load()
         return
     end
 
+    local loadedConfigVersion = getXMLInt(xmlFile, "proWorkCamera.configVersion")
+
     for name, item in pairs(ConfigItems) do
         local value = item.get(xmlFile, "proWorkCamera." .. name)
         if value ~= nil then
@@ -66,6 +70,33 @@ function ProWorkCameraConfig:load()
     end
 
     delete(xmlFile)
+
+    if loadedConfigVersion == nil or loadedConfigVersion < 2 then
+        ProWorkCameraConfig.migrateLegacyDefaults()
+    end
+
+    PWCGlobals.configVersion = 2
+end
+
+function ProWorkCameraConfig.migrateLegacyDefaults()
+    if PWCGlobals.defaultInsideRotation == 0 then
+        PWCGlobals.defaultInsideRotation = 2
+    end
+    if PWCGlobals.defaultOutsideRotation == 0 then
+        PWCGlobals.defaultOutsideRotation = 2
+    end
+    if PWCGlobals.defaultInsideReverseLook == false then
+        PWCGlobals.defaultInsideReverseLook = true
+    end
+    if PWCGlobals.defaultOutsideReverseLook == false then
+        PWCGlobals.defaultOutsideReverseLook = true
+    end
+    if PWCGlobals.defaultRearCameraEnabled == true then
+        PWCGlobals.defaultRearCameraEnabled = false
+    end
+    if PWCGlobals.defaultAutoCenter == false then
+        PWCGlobals.defaultAutoCenter = true
+    end
 end
 
 function ProWorkCameraConfig:save()
