@@ -226,9 +226,9 @@ function proWorkCamera.addAction(vehicle, actionName, triggerKeyUp, triggerKeyDo
     end
 
     local spec = vehicle.spec_proWorkCamera
-    local _, eventName = vehicle:addActionEvent(spec.actionEvents, InputAction[actionName], vehicle, proWorkCamera.actionCallback, triggerKeyUp, triggerKeyDown, triggerAlways, true, nil)
-    if g_inputBinding ~= nil and g_inputBinding.events ~= nil and g_inputBinding.events[eventName] ~= nil then
-        g_inputBinding.events[eventName].displayPriority = 3
+    local _, actionEventId = vehicle:addActionEvent(spec.actionEvents, InputAction[actionName], vehicle, proWorkCamera.actionCallback, triggerKeyUp, triggerKeyDown, triggerAlways, true, nil)
+    if actionEventId ~= nil and g_inputBinding ~= nil and g_inputBinding.setActionEventTextVisibility ~= nil then
+        g_inputBinding:setActionEventTextVisibility(actionEventId, false)
     end
 end
 
@@ -272,22 +272,21 @@ end
 function proWorkCamera.cycleCameraMode(vehicle)
     local spec = vehicle.spec_proWorkCamera
 
-    if spec.insideReverseLook and spec.outsideReverseLook then
-        spec.insideRotationMode = proWorkCamera.MODE_OFF
+    proWorkCamera.sanitizeSettings(spec)
+
+    if spec.insideRotationMode <= proWorkCamera.MODE_OFF and spec.outsideRotationMode <= proWorkCamera.MODE_OFF then
+        spec.insideRotationMode = proWorkCamera.MODE_NORMAL
         spec.outsideRotationMode = proWorkCamera.MODE_OFF
-        spec.insideReverseLook = false
-        spec.outsideReverseLook = false
-    elseif spec.insideReverseLook then
+    elseif spec.insideRotationMode > proWorkCamera.MODE_OFF and spec.outsideRotationMode <= proWorkCamera.MODE_OFF then
         spec.insideRotationMode = proWorkCamera.MODE_NORMAL
         spec.outsideRotationMode = proWorkCamera.MODE_NORMAL
-        spec.insideReverseLook = true
-        spec.outsideReverseLook = true
     else
-        spec.insideRotationMode = proWorkCamera.MODE_NORMAL
+        spec.insideRotationMode = proWorkCamera.MODE_OFF
         spec.outsideRotationMode = proWorkCamera.MODE_OFF
-        spec.insideReverseLook = true
-        spec.outsideReverseLook = false
     end
+
+    spec.insideReverseLook = spec.insideRotationMode > proWorkCamera.MODE_OFF
+    spec.outsideReverseLook = spec.outsideRotationMode > proWorkCamera.MODE_OFF
 
     proWorkCamera.printStatus(spec)
 end
@@ -674,14 +673,7 @@ function proWorkCamera.printStatus(spec, text)
 end
 
 function proWorkCamera.getStatusText(spec)
-    local modeTextKey = "pwc_status_mode_off"
-    if spec.insideReverseLook and spec.outsideReverseLook then
-        modeTextKey = "pwc_status_mode_all"
-    elseif spec.insideReverseLook then
-        modeTextKey = "pwc_status_mode_inside"
-    elseif spec.outsideReverseLook then
-        modeTextKey = "pwc_status_mode_outside"
-    end
+    local modeTextKey = proWorkCamera.getStatusModeTextKey(spec)
 
     local onText = getText("pwc_status_on", "On")
     local offText = getText("pwc_status_off", "Off")
@@ -700,6 +692,21 @@ function proWorkCamera.getStatusText(spec)
         getText("pwc_status_keep", "Keep"),
         keepText
     )
+end
+
+function proWorkCamera.getStatusModeTextKey(spec)
+    local insideActive = (tonumber(spec.insideRotationMode) or proWorkCamera.MODE_OFF) > proWorkCamera.MODE_OFF
+    local outsideActive = (tonumber(spec.outsideRotationMode) or proWorkCamera.MODE_OFF) > proWorkCamera.MODE_OFF
+
+    if insideActive and outsideActive then
+        return "pwc_status_mode_all"
+    elseif insideActive then
+        return "pwc_status_mode_inside"
+    elseif outsideActive then
+        return "pwc_status_mode_outside"
+    end
+
+    return "pwc_status_mode_off"
 end
 
 function proWorkCamera.updateStatus(spec, dt)

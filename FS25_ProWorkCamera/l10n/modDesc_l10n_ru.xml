@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <l10n>
     <texts>
-        <text name="input_pwcCameraCycle" text="Переключить режим Pro Work Camera"/>
-        <text name="input_pwcLookForward" text="Pro Work Camera: взгляд вперед"/>
-        <text name="input_pwcLookBackward" text="Pro Work Camera: взгляд назад"/>
-        <text name="input_pwcLookLeft" text="Pro Work Camera: взгляд влево"/>
-        <text name="input_pwcLookRight" text="Pro Work Camera: взгляд вправо"/>
-        <text name="input_pwcKeepRotationHold" text="Pro Work Camera: удерживать направление"/>
-        <text name="input_pwcKeepRotationToggle" text="Pro Work Camera: переключить удержание направления"/>
-        <text name="input_pwcRearCameraToggle" text="Pro Work Camera: переключить заднюю камеру"/>
-        <text name="input_pwcAutoCenterToggle" text="Pro Work Camera: переключить автовыравнивание"/>
-        <text name="input_pwcCabPeekHold" text="Pro Work Camera: заглянуть вперед из кабины"/>
-        <text name="input_pwcCabPeekToggle" text="Pro Work Camera: переключить заглядывание вперед из кабины"/>
+        <text name="input_pwcCameraCycle" text="PWC: Переключить режим"/>
+        <text name="input_pwcLookForward" text="PWC: Взгляд вперед"/>
+        <text name="input_pwcLookBackward" text="PWC: Взгляд назад"/>
+        <text name="input_pwcLookLeft" text="PWC: Взгляд влево"/>
+        <text name="input_pwcLookRight" text="PWC: Взгляд вправо"/>
+        <text name="input_pwcKeepRotationHold" text="PWC: Удерживать направление"/>
+        <text name="input_pwcKeepRotationToggle" text="PWC: Переключить удержание направления"/>
+        <text name="input_pwcRearCameraToggle" text="PWC: Переключить заднюю камеру"/>
+        <text name="input_pwcAutoCenterToggle" text="PWC: Переключить автоцентрирование"/>
+        <text name="input_pwcCabPeekHold" text="PWC: Заглянуть вперед из кабины"/>
+        <text name="input_pwcCabPeekToggle" text="PWC: Переключить заглядывание вперед из кабины"/>
         <text name="pwc_mode_off" text="Pro Work Camera: выключено"/>
         <text name="pwc_mode_inside" text="Pro Work Camera: внутренняя камера"/>
         <text name="pwc_mode_all" text="Pro Work Camera: внутренняя и внешняя камеры"/>
