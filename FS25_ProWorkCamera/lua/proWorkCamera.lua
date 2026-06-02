@@ -668,7 +668,7 @@ function proWorkCamera.getMovementDirection(vehicle)
 end
 
 function proWorkCamera.printStatus(spec, text)
-    spec.statusText = text or proWorkCamera.getStatusText(spec)
+    spec.statusText = text
     spec.statusTimer = STATUS_TIME_MS
 end
 
@@ -710,12 +710,12 @@ function proWorkCamera.getStatusModeTextKey(spec)
 end
 
 function proWorkCamera.updateStatus(spec, dt)
-    if spec.statusText == nil or spec.statusTimer <= 0 then
+    if spec.statusTimer <= 0 then
         return
     end
 
     if g_currentMission ~= nil and g_currentMission.addExtraPrintText ~= nil then
-        g_currentMission:addExtraPrintText(spec.statusText)
+        g_currentMission:addExtraPrintText(spec.statusText or proWorkCamera.getStatusText(spec))
     end
     spec.statusTimer = spec.statusTimer - dt
     if spec.statusTimer <= 0 then
