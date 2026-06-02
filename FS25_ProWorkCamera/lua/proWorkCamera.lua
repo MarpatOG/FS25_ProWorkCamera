@@ -77,6 +77,19 @@ local function tableFieldHasTractorText(data, fields)
     return false
 end
 
+local function registerSavegameFields(schema, base)
+    schema:register(XMLValueType.INT, base .. "#settingsVersion", "Pro Work Camera settings version")
+    schema:register(XMLValueType.INT, base .. "#insideRotationMode", "Pro Work Camera inside rotation mode")
+    schema:register(XMLValueType.INT, base .. "#outsideRotationMode", "Pro Work Camera outside rotation mode")
+    schema:register(XMLValueType.BOOL, base .. "#insideReverseLook", "Pro Work Camera inside reverse look")
+    schema:register(XMLValueType.BOOL, base .. "#outsideReverseLook", "Pro Work Camera outside reverse look")
+    schema:register(XMLValueType.BOOL, base .. "#rearCameraEnabled", "Pro Work Camera rear camera enabled")
+    schema:register(XMLValueType.BOOL, base .. "#peekMode", "Pro Work Camera peek mode")
+    schema:register(XMLValueType.BOOL, base .. "#autoCenterEnabled", "Pro Work Camera auto-center enabled")
+    schema:register(XMLValueType.FLOAT, base .. "#insideRotationSpeed", "Pro Work Camera inside rotation speed")
+    schema:register(XMLValueType.FLOAT, base .. "#outsideRotationSpeed", "Pro Work Camera outside rotation speed")
+end
+
 function proWorkCamera.prerequisitesPresent(specializations)
     return SpecializationUtil.hasSpecialization(Drivable, specializations)
         and SpecializationUtil.hasSpecialization(Enterable, specializations)
@@ -87,17 +100,8 @@ end
 function proWorkCamera.initSpecialization()
     local schemaSavegame = Vehicle.xmlSchemaSavegame
     if schemaSavegame ~= nil then
-        local base = "vehicles.vehicle(?).proWorkCamera"
-        schemaSavegame:register(XMLValueType.INT, base .. "#settingsVersion", "Pro Work Camera settings version")
-        schemaSavegame:register(XMLValueType.INT, base .. "#insideRotationMode", "Pro Work Camera inside rotation mode")
-        schemaSavegame:register(XMLValueType.INT, base .. "#outsideRotationMode", "Pro Work Camera outside rotation mode")
-        schemaSavegame:register(XMLValueType.BOOL, base .. "#insideReverseLook", "Pro Work Camera inside reverse look")
-        schemaSavegame:register(XMLValueType.BOOL, base .. "#outsideReverseLook", "Pro Work Camera outside reverse look")
-        schemaSavegame:register(XMLValueType.BOOL, base .. "#rearCameraEnabled", "Pro Work Camera rear camera enabled")
-        schemaSavegame:register(XMLValueType.BOOL, base .. "#peekMode", "Pro Work Camera peek mode")
-        schemaSavegame:register(XMLValueType.BOOL, base .. "#autoCenterEnabled", "Pro Work Camera auto-center enabled")
-        schemaSavegame:register(XMLValueType.FLOAT, base .. "#insideRotationSpeed", "Pro Work Camera inside rotation speed")
-        schemaSavegame:register(XMLValueType.FLOAT, base .. "#outsideRotationSpeed", "Pro Work Camera outside rotation speed")
+        registerSavegameFields(schemaSavegame, "vehicles.vehicle(?)." .. specName)
+        registerSavegameFields(schemaSavegame, "vehicles.vehicle(?).proWorkCamera")
     end
 end
 
@@ -167,17 +171,21 @@ function proWorkCamera:onPostLoad(savegame)
         return
     end
 
-    local key = savegame.key .. ".proWorkCamera"
+    local key = savegame.key .. "." .. specName
+    local legacyKey = savegame.key .. ".proWorkCamera"
     local savedSettingsVersion = tonumber(savegame.xmlFile:getValue(key .. "#settingsVersion"))
-    spec.insideRotationMode = savegame.xmlFile:getValue(key .. "#insideRotationMode", spec.insideRotationMode)
-    spec.outsideRotationMode = savegame.xmlFile:getValue(key .. "#outsideRotationMode", spec.outsideRotationMode)
-    spec.insideReverseLook = savegame.xmlFile:getValue(key .. "#insideReverseLook", spec.insideReverseLook)
-    spec.outsideReverseLook = savegame.xmlFile:getValue(key .. "#outsideReverseLook", spec.outsideReverseLook)
-    spec.rearCameraEnabled = savegame.xmlFile:getValue(key .. "#rearCameraEnabled", spec.rearCameraEnabled)
-    spec.peekMode = savegame.xmlFile:getValue(key .. "#peekMode", spec.peekMode)
-    spec.autoCenterEnabled = savegame.xmlFile:getValue(key .. "#autoCenterEnabled", spec.autoCenterEnabled)
-    spec.insideRotationSpeed = savegame.xmlFile:getValue(key .. "#insideRotationSpeed", spec.insideRotationSpeed)
-    spec.outsideRotationSpeed = savegame.xmlFile:getValue(key .. "#outsideRotationSpeed", spec.outsideRotationSpeed)
+    if savedSettingsVersion == nil then
+        savedSettingsVersion = tonumber(savegame.xmlFile:getValue(legacyKey .. "#settingsVersion"))
+    end
+    spec.insideRotationMode = savegame.xmlFile:getValue(key .. "#insideRotationMode", savegame.xmlFile:getValue(legacyKey .. "#insideRotationMode", spec.insideRotationMode))
+    spec.outsideRotationMode = savegame.xmlFile:getValue(key .. "#outsideRotationMode", savegame.xmlFile:getValue(legacyKey .. "#outsideRotationMode", spec.outsideRotationMode))
+    spec.insideReverseLook = savegame.xmlFile:getValue(key .. "#insideReverseLook", savegame.xmlFile:getValue(legacyKey .. "#insideReverseLook", spec.insideReverseLook))
+    spec.outsideReverseLook = savegame.xmlFile:getValue(key .. "#outsideReverseLook", savegame.xmlFile:getValue(legacyKey .. "#outsideReverseLook", spec.outsideReverseLook))
+    spec.rearCameraEnabled = savegame.xmlFile:getValue(key .. "#rearCameraEnabled", savegame.xmlFile:getValue(legacyKey .. "#rearCameraEnabled", spec.rearCameraEnabled))
+    spec.peekMode = savegame.xmlFile:getValue(key .. "#peekMode", savegame.xmlFile:getValue(legacyKey .. "#peekMode", spec.peekMode))
+    spec.autoCenterEnabled = savegame.xmlFile:getValue(key .. "#autoCenterEnabled", savegame.xmlFile:getValue(legacyKey .. "#autoCenterEnabled", spec.autoCenterEnabled))
+    spec.insideRotationSpeed = savegame.xmlFile:getValue(key .. "#insideRotationSpeed", savegame.xmlFile:getValue(legacyKey .. "#insideRotationSpeed", spec.insideRotationSpeed))
+    spec.outsideRotationSpeed = savegame.xmlFile:getValue(key .. "#outsideRotationSpeed", savegame.xmlFile:getValue(legacyKey .. "#outsideRotationSpeed", spec.outsideRotationSpeed))
     if savedSettingsVersion == nil or savedSettingsVersion < SETTINGS_VERSION then
         proWorkCamera.migrateLegacySettings(self, spec)
     end
@@ -193,7 +201,7 @@ function proWorkCamera:saveToXMLFile(xmlFile, key, usedModNames)
 
     proWorkCamera.sanitizeSettings(spec)
 
-    local base = key .. ".proWorkCamera"
+    local base = key
     xmlFile:setValue(base .. "#settingsVersion", SETTINGS_VERSION)
     xmlFile:setValue(base .. "#insideRotationMode", spec.insideRotationMode)
     xmlFile:setValue(base .. "#outsideRotationMode", spec.outsideRotationMode)
