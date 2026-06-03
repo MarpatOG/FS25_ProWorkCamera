@@ -227,7 +227,7 @@ function proWorkCamera:onEnterVehicle()
         proWorkCamera.resetRuntime(spec)
         local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
         if camera ~= nil then
-            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex, true)
+            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex, true, true)
         end
     end
 end
@@ -235,6 +235,11 @@ end
 function proWorkCamera:onLeaveVehicle()
     local spec = self.spec_proWorkCamera
     if spec ~= nil then
+        local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
+        if proWorkCamera.isValidCamera(self, camera, cameraIndex) and not proWorkCamera.getKeepRotationForCamera(spec, camera) then
+            proWorkCamera.resetCameraToForward(self, camera)
+        end
+
         spec.isEntered = false
         spec.keepRotationPressed = false
         spec.keepRotation = false
@@ -700,28 +705,29 @@ function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
         and spec.lastCameraRotY ~= nil then
         local oldCamera = vehicle.spec_enterable.cameras[spec.lastCameraIndex]
         if proWorkCamera.isValidCamera(vehicle, oldCamera, spec.lastCameraIndex) then
-            local resetCamera = oldCamera.resetCameraOnVehicleSwitch
-            if resetCamera == nil and g_gameSettings ~= nil and g_gameSettings.getValue ~= nil then
-                resetCamera = g_gameSettings:getValue("resetCamera")
-            end
-            if not resetCamera then
+            if proWorkCamera.getKeepRotationForCamera(spec, oldCamera) then
                 oldCamera.rotY = proWorkCamera.limitCameraRotation(vehicle, oldCamera, spec.baseCameraRotY + (oldCamera.rotY or 0) - spec.lastCameraRotY)
+            else
+                proWorkCamera.resetCameraToForward(vehicle, oldCamera)
             end
         end
     end
 
     proWorkCamera.resetRuntime(spec)
-    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, false)
+    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, true, false)
 end
 
-function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, resetToForward)
+function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, resetToForward, resetDirectionToForward)
     if not proWorkCamera.isValidCamera(vehicle, camera, cameraIndex) then
         return
     end
 
-    local keepRotation = camera.isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside
+    local keepRotation = proWorkCamera.getKeepRotationForCamera(spec, camera)
     if resetToForward and not keepRotation then
-        camera.rotY = proWorkCamera.limitCameraRotation(vehicle, camera, camera.origRotY or camera.rotY or 0)
+        proWorkCamera.resetCameraToForward(vehicle, camera)
+    end
+
+    if resetDirectionToForward then
         spec.isForward = true
         spec.lastForwardState = true
         spec.directionInitialized = false
@@ -734,6 +740,23 @@ function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex,
     spec.lastForwardState = spec.isForward
     spec.worldYaw = proWorkCamera.getVehicleWorldYaw(vehicle)
     spec.keepRotation = keepRotation
+end
+
+function proWorkCamera.getKeepRotationForCamera(spec, camera)
+    if spec == nil or camera == nil then
+        return false
+    end
+
+    local toggleActive = camera.isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside
+    return spec.keepRotationPressed == true or toggleActive == true
+end
+
+function proWorkCamera.resetCameraToForward(vehicle, camera)
+    if vehicle == nil or camera == nil then
+        return
+    end
+
+    camera.rotY = proWorkCamera.limitCameraRotation(vehicle, camera, camera.origRotY or camera.rotY or 0)
 end
 
 function proWorkCamera.resetRuntime(spec)
@@ -915,7 +938,7 @@ function proWorkCamera.updateAutoCenter(vehicle, spec, camera, newRotY, keepRota
         return newRotY
     end
 
-    local targetRotY = proWorkCamera.getAutoCenterTargetRotY(camera, newRotY)
+    local targetRotY = proWorkCamera.getAutoCenterTargetRotY(camera, spec.isForward)
     local offset = normalizePi(targetRotY - newRotY)
     if math.abs(offset) <= AUTO_CENTER_DEADZONE then
         return newRotY
@@ -933,11 +956,10 @@ function proWorkCamera.updateAutoCenter(vehicle, spec, camera, newRotY, keepRota
     return newRotY
 end
 
-function proWorkCamera.getAutoCenterTargetRotY(camera, rotY)
+function proWorkCamera.getAutoCenterTargetRotY(camera, isForward)
     local forwardRotY = camera.origRotY or 0
-    local backwardRotY = forwardRotY + math.pi
-    if math.abs(normalizePi(backwardRotY - rotY)) < math.abs(normalizePi(forwardRotY - rotY)) then
-        return backwardRotY
+    if isForward == false then
+        return forwardRotY + math.pi
     end
 
     return forwardRotY
