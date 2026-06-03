@@ -221,7 +221,7 @@ function proWorkCamera:onEnterVehicle()
         proWorkCamera.resetRuntime(spec)
         local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
         if camera ~= nil then
-            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex)
+            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex, true)
         end
     end
 end
@@ -691,12 +691,20 @@ function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
     end
 
     proWorkCamera.resetRuntime(spec)
-    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex)
+    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, false)
 end
 
-function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex)
+function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, resetToForward)
     if not proWorkCamera.isValidCamera(vehicle, camera, cameraIndex) then
         return
+    end
+
+    local keepRotation = camera.isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside
+    if resetToForward and not keepRotation then
+        camera.rotY = proWorkCamera.limitCameraRotation(vehicle, camera, camera.origRotY or camera.rotY or 0)
+        spec.isForward = true
+        spec.lastForwardState = true
+        spec.directionInitialized = false
     end
 
     spec.lastCameraIndex = cameraIndex
@@ -705,7 +713,7 @@ function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex)
     spec.lastCameraRotY = camera.rotY
     spec.lastForwardState = spec.isForward
     spec.worldYaw = proWorkCamera.getVehicleWorldYaw(vehicle)
-    spec.keepRotation = camera.isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside
+    spec.keepRotation = keepRotation
 end
 
 function proWorkCamera.resetRuntime(spec)
