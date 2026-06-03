@@ -771,6 +771,7 @@ end
 
 function proWorkCamera.getStatusText(spec)
     local modeTextKey = proWorkCamera.getStatusModeTextKey(spec)
+    local modeTextFallback = proWorkCamera.getStatusModeTextFallback(modeTextKey)
 
     local onText = getText("pwc_status_on", "On")
     local offText = getText("pwc_status_off", "Off")
@@ -781,7 +782,7 @@ function proWorkCamera.getStatusText(spec)
     return string.format(
         "%s=%s\n%s=%s, %s=%s, %s=%s",
         getText("pwc_status_pwc", "PWC"),
-        getText(modeTextKey, "Off"),
+        getText(modeTextKey, modeTextFallback),
         getText("pwc_status_autocenter", "Autocenter"),
         autoCenterText,
         getText("pwc_status_rear_camera", "Rear Camera"),
@@ -804,6 +805,18 @@ function proWorkCamera.getStatusModeTextKey(spec)
     end
 
     return "pwc_status_mode_off"
+end
+
+function proWorkCamera.getStatusModeTextFallback(modeTextKey)
+    if modeTextKey == "pwc_status_mode_all" then
+        return "All Cameras"
+    elseif modeTextKey == "pwc_status_mode_inside" then
+        return "Inside Camera"
+    elseif modeTextKey == "pwc_status_mode_outside" then
+        return "Outside Camera"
+    end
+
+    return "Off"
 end
 
 function proWorkCamera.updateStatus(spec, dt)
