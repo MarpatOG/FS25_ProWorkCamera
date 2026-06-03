@@ -6,10 +6,11 @@ ProWorkCameraConfig = {}
 local ProWorkCameraConfig_mt = Class(ProWorkCameraConfig)
 
 PWCGlobals = {
-    configVersion = 3,
+    configVersion = 5,
     cameraRotFactor = 0.5,
     cameraRotFactorReverse = 0.3,
     cameraRotTime = 0.001,
+    smoothRotationTime = 250,
     rotateWithHeadTracking = true,
     peekMode = true,
     defaultInsideRotation = 2,
@@ -17,7 +18,8 @@ PWCGlobals = {
     defaultInsideReverseLook = true,
     defaultOutsideReverseLook = true,
     defaultRearCameraEnabled = false,
-    defaultAutoCenter = true,
+    defaultAutoCenter = false,
+    defaultSmoothRotation = false,
     defaultInsideRotationSpeed = 0.5,
     defaultOutsideRotationSpeed = 0.5
 }
@@ -27,6 +29,7 @@ local ConfigItems = {
     cameraRotFactor = { get = getXMLFloat, set = setXMLFloat },
     cameraRotFactorReverse = { get = getXMLFloat, set = setXMLFloat },
     cameraRotTime = { get = getXMLFloat, set = setXMLFloat },
+    smoothRotationTime = { get = getXMLFloat, set = setXMLFloat },
     rotateWithHeadTracking = { get = getXMLBool, set = setXMLBool },
     peekMode = { get = getXMLBool, set = setXMLBool },
     defaultInsideRotation = { get = getXMLInt, set = setXMLInt },
@@ -35,6 +38,7 @@ local ConfigItems = {
     defaultOutsideReverseLook = { get = getXMLBool, set = setXMLBool },
     defaultRearCameraEnabled = { get = getXMLBool, set = setXMLBool },
     defaultAutoCenter = { get = getXMLBool, set = setXMLBool },
+    defaultSmoothRotation = { get = getXMLBool, set = setXMLBool },
     defaultInsideRotationSpeed = { get = getXMLFloat, set = setXMLFloat },
     defaultOutsideRotationSpeed = { get = getXMLFloat, set = setXMLFloat }
 }
@@ -71,12 +75,12 @@ function ProWorkCameraConfig:load()
 
     delete(xmlFile)
 
-    local needsMigration = loadedConfigVersion == nil or loadedConfigVersion < 3
+    local needsMigration = loadedConfigVersion == nil or loadedConfigVersion < 5
     if needsMigration then
         ProWorkCameraConfig.migrateLegacyDefaults()
     end
 
-    PWCGlobals.configVersion = 3
+    PWCGlobals.configVersion = 5
     if needsMigration then
         self:save()
     end
@@ -97,9 +101,6 @@ function ProWorkCameraConfig.migrateLegacyDefaults()
     end
     if PWCGlobals.defaultRearCameraEnabled == true then
         PWCGlobals.defaultRearCameraEnabled = false
-    end
-    if PWCGlobals.defaultAutoCenter == false then
-        PWCGlobals.defaultAutoCenter = true
     end
 end
 

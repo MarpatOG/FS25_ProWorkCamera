@@ -29,5 +29,7 @@
         <text name="pwc_status_keep" text="Удержание"/>
         <text name="pwc_status_on" text="Вкл."/>
         <text name="pwc_status_off" text="Выкл."/>
+        <text name="input_pwcSmoothRotationToggle" text="PWC: Toggle smooth rotation"/>
+        <text name="pwc_status_smooth" text="Smooth"/>
     </texts>
 </l10n>

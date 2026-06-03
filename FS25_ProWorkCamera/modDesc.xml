@@ -29,6 +29,7 @@
         <action name="pwcKeepRotationToggle" category="VEHICLE" axisType="HALF"/>
         <action name="pwcRearCameraToggle"   category="VEHICLE" axisType="HALF"/>
         <action name="pwcAutoCenterToggle"   category="VEHICLE" axisType="HALF"/>
+        <action name="pwcSmoothRotationToggle" category="VEHICLE" axisType="HALF"/>
         <action name="pwcCabPeekHold"        category="VEHICLE" axisType="HALF"/>
         <action name="pwcCabPeekToggle"      category="VEHICLE" axisType="HALF"/>
     </actions>
@@ -60,6 +61,9 @@
         </actionBinding>
         <actionBinding action="pwcAutoCenterToggle">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_i"/>
+        </actionBinding>
+        <actionBinding action="pwcSmoothRotationToggle">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_m"/>
         </actionBinding>
         <actionBinding action="pwcCabPeekHold">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_rshift KEY_j"/>

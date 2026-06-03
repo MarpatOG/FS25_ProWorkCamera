@@ -10,6 +10,7 @@
         <text name="input_pwcKeepRotationToggle" text="PWC: Toggle hold direction"/>
         <text name="input_pwcRearCameraToggle" text="PWC: Toggle rear camera"/>
         <text name="input_pwcAutoCenterToggle" text="PWC: Toggle auto-center"/>
+        <text name="input_pwcSmoothRotationToggle" text="PWC: Toggle smooth rotation"/>
         <text name="input_pwcCabPeekHold" text="PWC: Cab peek forward"/>
         <text name="input_pwcCabPeekToggle" text="PWC: Toggle cab peek forward"/>
         <text name="pwc_mode_off" text="Pro Work Camera: off"/>
@@ -27,6 +28,7 @@
         <text name="pwc_status_autocenter" text="Autocenter"/>
         <text name="pwc_status_rear_camera" text="Rear Camera"/>
         <text name="pwc_status_keep" text="Keep"/>
+        <text name="pwc_status_smooth" text="Smooth"/>
         <text name="pwc_status_on" text="On"/>
         <text name="pwc_status_off" text="Off"/>
     </texts>
