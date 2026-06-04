@@ -39,6 +39,7 @@ local function addSpecializationToVehicleTypes(typeManager)
     end
 
     local allTypes = typeManager:getTypes()
+    local addedCount = 0
     for typeName, typeDef in pairs(allTypes) do
         if typeDef ~= nil and typeName ~= "locomotive" and typeDef.specializationsByName ~= nil then
             local hasDrivable = false
@@ -62,11 +63,13 @@ local function addSpecializationToVehicleTypes(typeManager)
             end
 
             if not hasProWorkCamera and hasDrivable and hasEnterable and hasMotorized and hasWheels then
-                print("  adding proWorkCamera to vehicleType '" .. tostring(typeName) .. "'")
                 typeManager:addSpecialization(typeName, modSpecName)
+                addedCount = addedCount + 1
             end
         end
     end
+
+    print("ProWorkCamera: added specialization to " .. tostring(addedCount) .. " vehicle types")
 end
 
 function ProWorkCameraRegister:loadMap(name)

@@ -10,6 +10,8 @@ proWorkCamera.MODE_NORMAL = 2
 proWorkCamera.MODE_STRONG = 3
 
 local specName = (g_currentModName ~= nil and g_currentModName .. "." or "") .. "proWorkCamera"
+local stableSpecName = "FS25_ProWorkCamera.proWorkCamera"
+local legacySpecName = "proWorkCamera"
 local TWO_PI = math.pi * 2
 local STATUS_TIME_MS = 3000
 local SETTINGS_VERSION = 4
@@ -23,6 +25,34 @@ local MANUAL_CAMERA_OVERRIDE_MS = 300
 local DIRECTION_SPEED_EPSILON = 0.25
 local CAB_PEEK_SPEED = 0.0012
 local CAB_PEEK_OFFSET_Z = 0.35
+
+local PersistedSettings = {
+    { name = "insideRotationMode", streamType = "int" },
+    { name = "outsideRotationMode", streamType = "int" },
+    { name = "insideReverseLook", streamType = "bool" },
+    { name = "outsideReverseLook", streamType = "bool" },
+    { name = "rearCameraEnabled", streamType = "bool" },
+    { name = "peekMode", streamType = "bool" },
+    { name = "autoCenterEnabled", streamType = "bool" },
+    { name = "smoothRotationEnabled", streamType = "bool" },
+    { name = "insideRotationSpeed", streamType = "float" },
+    { name = "outsideRotationSpeed", streamType = "float" }
+}
+
+local ActionDefinitions = {
+    { name = "pwcCameraCycle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcLookForward", triggerKeyUp = true, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcLookBackward", triggerKeyUp = true, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcLookLeft", triggerKeyUp = true, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcLookRight", triggerKeyUp = true, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcKeepRotationHold", triggerKeyUp = true, triggerKeyDown = false, triggerAlways = true },
+    { name = "pwcKeepRotationToggle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcRearCameraToggle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcAutoCenterToggle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcSmoothRotationToggle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcCabPeekHold", triggerKeyUp = true, triggerKeyDown = true, triggerAlways = false },
+    { name = "pwcCabPeekToggle", triggerKeyUp = false, triggerKeyDown = true, triggerAlways = false }
+}
 
 local function clamp(value, minValue, maxValue)
     return math.max(minValue, math.min(maxValue, value))
@@ -79,6 +109,103 @@ local function tableFieldHasTractorText(data, fields)
     return false
 end
 
+local function copyPersistedSettings(spec)
+    local settings = {}
+    if spec == nil then
+        return settings
+    end
+
+    for _, item in ipairs(PersistedSettings) do
+        settings[item.name] = spec[item.name]
+    end
+
+    settings.settingsVersion = SETTINGS_VERSION
+    return settings
+end
+
+local function readStreamSetting(streamId, streamType)
+    if streamType == "int" then
+        return streamReadInt32(streamId)
+    elseif streamType == "bool" then
+        return streamReadBool(streamId)
+    elseif streamType == "float" then
+        return streamReadFloat32(streamId)
+    end
+
+    return nil
+end
+
+local function writeStreamSetting(streamId, streamType, value)
+    if streamType == "int" then
+        streamWriteInt32(streamId, tonumber(value) or 0)
+    elseif streamType == "bool" then
+        streamWriteBool(streamId, value == true)
+    elseif streamType == "float" then
+        streamWriteFloat32(streamId, tonumber(value) or 0)
+    end
+end
+
+local function getSavegameValue(xmlFile, keys, fieldName, defaultValue)
+    for _, key in ipairs(keys) do
+        local value = xmlFile:getValue(key .. "#" .. fieldName)
+        if value ~= nil then
+            return value
+        end
+    end
+
+    return defaultValue
+end
+
+ProWorkCameraSettingsEvent = {}
+local ProWorkCameraSettingsEvent_mt = Class(ProWorkCameraSettingsEvent, Event)
+InitEventClass(ProWorkCameraSettingsEvent, "ProWorkCameraSettingsEvent")
+
+function ProWorkCameraSettingsEvent.emptyNew()
+    return Event.new(ProWorkCameraSettingsEvent_mt)
+end
+
+function ProWorkCameraSettingsEvent.new(vehicle)
+    local self = ProWorkCameraSettingsEvent.emptyNew()
+    self.vehicle = vehicle
+    self.settings = copyPersistedSettings(vehicle ~= nil and vehicle.spec_proWorkCamera or nil)
+    return self
+end
+
+function ProWorkCameraSettingsEvent:readStream(streamId, connection)
+    self.vehicle = NetworkUtil.readNodeObject(streamId)
+    self.settings = {
+        settingsVersion = streamReadInt32(streamId)
+    }
+
+    for _, item in ipairs(PersistedSettings) do
+        self.settings[item.name] = readStreamSetting(streamId, item.streamType)
+    end
+
+    self:run(connection)
+end
+
+function ProWorkCameraSettingsEvent:writeStream(streamId, connection)
+    NetworkUtil.writeNodeObject(streamId, self.vehicle)
+    streamWriteInt32(streamId, SETTINGS_VERSION)
+
+    local settings = self.settings or {}
+    for _, item in ipairs(PersistedSettings) do
+        writeStreamSetting(streamId, item.streamType, settings[item.name])
+    end
+end
+
+function ProWorkCameraSettingsEvent:run(connection)
+    if self.vehicle == nil or self.settings == nil then
+        return
+    end
+
+    proWorkCamera.applyPersistedSettings(self.vehicle, self.settings)
+
+    if connection ~= nil and not connection:getIsServer() and g_server ~= nil then
+        g_server:broadcastEvent(ProWorkCameraSettingsEvent.new(self.vehicle), nil, connection, self.vehicle)
+    end
+end
+
 local function registerSavegameFields(schema, base)
     schema:register(XMLValueType.INT, base .. "#settingsVersion", "Pro Work Camera settings version")
     schema:register(XMLValueType.INT, base .. "#insideRotationMode", "Pro Work Camera inside rotation mode")
@@ -103,8 +230,19 @@ end
 function proWorkCamera.initSpecialization()
     local schemaSavegame = Vehicle.xmlSchemaSavegame
     if schemaSavegame ~= nil then
-        registerSavegameFields(schemaSavegame, "vehicles.vehicle(?)." .. specName)
-        registerSavegameFields(schemaSavegame, "vehicles.vehicle(?).proWorkCamera")
+        local registeredBases = {}
+        local bases = {
+            "vehicles.vehicle(?)." .. specName,
+            "vehicles.vehicle(?)." .. stableSpecName,
+            "vehicles.vehicle(?)." .. legacySpecName
+        }
+
+        for _, base in ipairs(bases) do
+            if not registeredBases[base] then
+                registerSavegameFields(schemaSavegame, base)
+                registeredBases[base] = true
+            end
+        end
     end
 end
 
@@ -160,6 +298,7 @@ function proWorkCamera:onLoad(savegame)
     spec.cabPeekLean = 0
     spec.cabPeekCameraNode = nil
     spec.cabPeekCamera = nil
+    spec.cabPeekOriginalTranslation = nil
 
     spec.insideRotationMode = PWCGlobals.defaultInsideRotation
     spec.outsideRotationMode = PWCGlobals.defaultOutsideRotation
@@ -180,27 +319,22 @@ function proWorkCamera:onPostLoad(savegame)
         return
     end
 
-    local key = savegame.key .. "." .. specName
-    local legacyKey = savegame.key .. ".proWorkCamera"
-    local savedSettingsVersion = tonumber(savegame.xmlFile:getValue(key .. "#settingsVersion"))
-    if savedSettingsVersion == nil then
-        savedSettingsVersion = tonumber(savegame.xmlFile:getValue(legacyKey .. "#settingsVersion"))
+    local keys = {
+        savegame.key .. "." .. specName,
+        savegame.key .. "." .. stableSpecName,
+        savegame.key .. "." .. legacySpecName
+    }
+
+    local savedSettingsVersion = tonumber(getSavegameValue(savegame.xmlFile, keys, "settingsVersion", nil))
+    for _, item in ipairs(PersistedSettings) do
+        spec[item.name] = getSavegameValue(savegame.xmlFile, keys, item.name, spec[item.name])
     end
-    spec.insideRotationMode = savegame.xmlFile:getValue(key .. "#insideRotationMode", savegame.xmlFile:getValue(legacyKey .. "#insideRotationMode", spec.insideRotationMode))
-    spec.outsideRotationMode = savegame.xmlFile:getValue(key .. "#outsideRotationMode", savegame.xmlFile:getValue(legacyKey .. "#outsideRotationMode", spec.outsideRotationMode))
-    spec.insideReverseLook = savegame.xmlFile:getValue(key .. "#insideReverseLook", savegame.xmlFile:getValue(legacyKey .. "#insideReverseLook", spec.insideReverseLook))
-    spec.outsideReverseLook = savegame.xmlFile:getValue(key .. "#outsideReverseLook", savegame.xmlFile:getValue(legacyKey .. "#outsideReverseLook", spec.outsideReverseLook))
-    spec.rearCameraEnabled = savegame.xmlFile:getValue(key .. "#rearCameraEnabled", savegame.xmlFile:getValue(legacyKey .. "#rearCameraEnabled", spec.rearCameraEnabled))
-    spec.peekMode = savegame.xmlFile:getValue(key .. "#peekMode", savegame.xmlFile:getValue(legacyKey .. "#peekMode", spec.peekMode))
-    spec.autoCenterEnabled = savegame.xmlFile:getValue(key .. "#autoCenterEnabled", savegame.xmlFile:getValue(legacyKey .. "#autoCenterEnabled", spec.autoCenterEnabled))
-    spec.smoothRotationEnabled = savegame.xmlFile:getValue(key .. "#smoothRotationEnabled", savegame.xmlFile:getValue(legacyKey .. "#smoothRotationEnabled", spec.smoothRotationEnabled))
-    spec.insideRotationSpeed = savegame.xmlFile:getValue(key .. "#insideRotationSpeed", savegame.xmlFile:getValue(legacyKey .. "#insideRotationSpeed", spec.insideRotationSpeed))
-    spec.outsideRotationSpeed = savegame.xmlFile:getValue(key .. "#outsideRotationSpeed", savegame.xmlFile:getValue(legacyKey .. "#outsideRotationSpeed", spec.outsideRotationSpeed))
+
     if savedSettingsVersion == nil or savedSettingsVersion < SETTINGS_VERSION then
         proWorkCamera.migrateLegacySettings(self, spec)
     end
     spec.settingsVersion = SETTINGS_VERSION
-    proWorkCamera.sanitizeSettings(spec)
+    proWorkCamera.sanitizeSettings(spec, self)
 end
 
 function proWorkCamera:saveToXMLFile(xmlFile, key, usedModNames)
@@ -209,20 +343,13 @@ function proWorkCamera:saveToXMLFile(xmlFile, key, usedModNames)
         return
     end
 
-    proWorkCamera.sanitizeSettings(spec)
+    proWorkCamera.sanitizeSettings(spec, self)
 
     local base = key
     xmlFile:setValue(base .. "#settingsVersion", SETTINGS_VERSION)
-    xmlFile:setValue(base .. "#insideRotationMode", spec.insideRotationMode)
-    xmlFile:setValue(base .. "#outsideRotationMode", spec.outsideRotationMode)
-    xmlFile:setValue(base .. "#insideReverseLook", spec.insideReverseLook)
-    xmlFile:setValue(base .. "#outsideReverseLook", spec.outsideReverseLook)
-    xmlFile:setValue(base .. "#rearCameraEnabled", spec.rearCameraEnabled)
-    xmlFile:setValue(base .. "#peekMode", spec.peekMode)
-    xmlFile:setValue(base .. "#autoCenterEnabled", spec.autoCenterEnabled)
-    xmlFile:setValue(base .. "#smoothRotationEnabled", spec.smoothRotationEnabled)
-    xmlFile:setValue(base .. "#insideRotationSpeed", spec.insideRotationSpeed)
-    xmlFile:setValue(base .. "#outsideRotationSpeed", spec.outsideRotationSpeed)
+    for _, item in ipairs(PersistedSettings) do
+        xmlFile:setValue(base .. "#" .. item.name, spec[item.name])
+    end
 end
 
 function proWorkCamera:onEnterVehicle()
@@ -230,7 +357,7 @@ function proWorkCamera:onEnterVehicle()
     if spec ~= nil then
         spec.isEntered = true
         proWorkCamera.resetRuntime(spec)
-        proWorkCamera.sanitizeSettings(spec)
+        proWorkCamera.sanitizeSettings(spec, self)
         local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
         if camera ~= nil then
             local modEnabled = proWorkCamera.isModEnabled(spec)
@@ -242,7 +369,7 @@ end
 function proWorkCamera:onLeaveVehicle()
     local spec = self.spec_proWorkCamera
     if spec ~= nil then
-        proWorkCamera.sanitizeSettings(spec)
+        proWorkCamera.sanitizeSettings(spec, self)
         if proWorkCamera.isModEnabled(spec) then
             local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
             if proWorkCamera.isValidCamera(self, camera, cameraIndex) and not proWorkCamera.getKeepRotationForCamera(spec, camera) then
@@ -268,18 +395,9 @@ function proWorkCamera:onRegisterActionEvents(isSelected, isOnActiveVehicle)
     self:clearActionEventsTable(spec.actionEvents)
 
     if self.isClient and self:getIsActiveForInput(true, true) then
-        proWorkCamera.addAction(self, "pwcCameraCycle", false, true, false)
-        proWorkCamera.addAction(self, "pwcLookForward", true, true, false)
-        proWorkCamera.addAction(self, "pwcLookBackward", true, true, false)
-        proWorkCamera.addAction(self, "pwcLookLeft", true, true, false)
-        proWorkCamera.addAction(self, "pwcLookRight", true, true, false)
-        proWorkCamera.addAction(self, "pwcKeepRotationHold", true, false, true)
-        proWorkCamera.addAction(self, "pwcKeepRotationToggle", false, true, false)
-        proWorkCamera.addAction(self, "pwcRearCameraToggle", false, true, false)
-        proWorkCamera.addAction(self, "pwcAutoCenterToggle", false, true, false)
-        proWorkCamera.addAction(self, "pwcSmoothRotationToggle", false, true, false)
-        proWorkCamera.addAction(self, "pwcCabPeekHold", true, true, false)
-        proWorkCamera.addAction(self, "pwcCabPeekToggle", false, true, false)
+        for _, action in ipairs(ActionDefinitions) do
+            proWorkCamera.addAction(self, action.name, action.triggerKeyUp, action.triggerKeyDown, action.triggerAlways)
+        end
     end
 end
 
@@ -325,14 +443,17 @@ function proWorkCamera:actionCallback(actionName, keyStatus, callbackState, isAn
         spec.rearCameraEnabled = not spec.rearCameraEnabled
         proWorkCamera.resetAutoCenter(spec)
         proWorkCamera.printStatus(spec)
+        proWorkCamera.sendSettingsEvent(self)
     elseif actionName == "pwcAutoCenterToggle" and keyStatus >= 0.5 then
         spec.autoCenterEnabled = not spec.autoCenterEnabled
         proWorkCamera.resetAutoCenter(spec)
         proWorkCamera.printStatus(spec)
+        proWorkCamera.sendSettingsEvent(self)
     elseif actionName == "pwcSmoothRotationToggle" and keyStatus >= 0.5 then
         spec.smoothRotationEnabled = not spec.smoothRotationEnabled
         proWorkCamera.resetSmoothRotation(spec)
         proWorkCamera.printStatus(spec)
+        proWorkCamera.sendSettingsEvent(self)
     elseif actionName == "pwcLookForward" or actionName == "pwcLookBackward" or actionName == "pwcLookLeft" or actionName == "pwcLookRight" then
         proWorkCamera.handleLookAction(self, actionName, keyStatus)
     end
@@ -341,7 +462,7 @@ end
 function proWorkCamera.cycleCameraMode(vehicle)
     local spec = vehicle.spec_proWorkCamera
 
-    proWorkCamera.sanitizeSettings(spec)
+    proWorkCamera.sanitizeSettings(spec, vehicle)
 
     if spec.insideRotationMode <= proWorkCamera.MODE_OFF and spec.outsideRotationMode <= proWorkCamera.MODE_OFF then
         proWorkCamera.setCameraMode(spec, proWorkCamera.MODE_NORMAL, proWorkCamera.MODE_OFF)
@@ -354,6 +475,8 @@ function proWorkCamera.cycleCameraMode(vehicle)
     if not proWorkCamera.isModEnabled(spec) then
         proWorkCamera.resetRuntime(spec)
     end
+
+    proWorkCamera.sendSettingsEvent(vehicle)
 end
 
 function proWorkCamera.handleLookAction(vehicle, actionName, keyStatus)
@@ -411,7 +534,7 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
         return
     end
 
-    proWorkCamera.sanitizeSettings(spec)
+    proWorkCamera.sanitizeSettings(spec, self)
     proWorkCamera.updateStatus(spec, dt)
     local modEnabled = proWorkCamera.isModEnabled(spec)
 
@@ -583,7 +706,36 @@ function proWorkCamera.isValidCamera(vehicle, camera, cameraIndex)
         and type(camera.origRotY) == "number"
 end
 
-function proWorkCamera.sanitizeSettings(spec)
+function proWorkCamera.applyPersistedSettings(vehicle, settings)
+    local spec = vehicle ~= nil and vehicle.spec_proWorkCamera or nil
+    if spec == nil or settings == nil then
+        return
+    end
+
+    for _, item in ipairs(PersistedSettings) do
+        if settings[item.name] ~= nil then
+            spec[item.name] = settings[item.name]
+        end
+    end
+
+    spec.settingsVersion = SETTINGS_VERSION
+    proWorkCamera.sanitizeSettings(spec, vehicle)
+end
+
+function proWorkCamera.sendSettingsEvent(vehicle)
+    if vehicle == nil or vehicle.isServer == true or ProWorkCameraSettingsEvent == nil then
+        return
+    end
+
+    if g_client ~= nil and g_client.getServerConnection ~= nil then
+        local connection = g_client:getServerConnection()
+        if connection ~= nil then
+            connection:sendEvent(ProWorkCameraSettingsEvent.new(vehicle))
+        end
+    end
+end
+
+function proWorkCamera.sanitizeSettings(spec, vehicle)
     spec.insideRotationMode = clamp(tonumber(spec.insideRotationMode) or tonumber(PWCGlobals.defaultInsideRotation) or proWorkCamera.MODE_OFF, proWorkCamera.MODE_OFF, proWorkCamera.MODE_STRONG)
     spec.outsideRotationMode = clamp(tonumber(spec.outsideRotationMode) or tonumber(PWCGlobals.defaultOutsideRotation) or proWorkCamera.MODE_OFF, proWorkCamera.MODE_OFF, proWorkCamera.MODE_STRONG)
     spec.insideRotationSpeed = tonumber(spec.insideRotationSpeed) or tonumber(PWCGlobals.defaultInsideRotationSpeed) or 0.5
@@ -591,7 +743,11 @@ function proWorkCamera.sanitizeSettings(spec)
     spec.insideReverseLook = spec.insideReverseLook == true
     spec.outsideReverseLook = spec.outsideReverseLook == true
     spec.peekMode = spec.peekMode ~= false
-    spec.rearCameraEnabled = spec.rearCameraEnabled ~= false
+    if spec.rearCameraEnabled == nil then
+        spec.rearCameraEnabled = proWorkCamera.getDefaultRearCameraEnabled(vehicle)
+    else
+        spec.rearCameraEnabled = spec.rearCameraEnabled == true
+    end
     spec.autoCenterEnabled = spec.autoCenterEnabled == true
     spec.smoothRotationEnabled = spec.smoothRotationEnabled == true
 end
@@ -657,15 +813,6 @@ function proWorkCamera.migrateLegacySettings(vehicle, spec)
     if spec.outsideRotationMode == 0 then
         spec.outsideRotationMode = proWorkCamera.MODE_NORMAL
     end
-    if spec.insideReverseLook == false then
-        spec.insideReverseLook = true
-    end
-    if spec.outsideReverseLook == false then
-        spec.outsideReverseLook = true
-    end
-    if spec.rearCameraEnabled == true then
-        spec.rearCameraEnabled = proWorkCamera.getDefaultRearCameraEnabled(vehicle)
-    end
 end
 
 function proWorkCamera.setCameraMode(spec, insideRotationMode, outsideRotationMode)
@@ -679,15 +826,25 @@ function proWorkCamera.setCameraMode(spec, insideRotationMode, outsideRotationMo
 end
 
 function proWorkCamera.restoreCabPeek(spec)
+    if spec == nil then
+        return
+    end
+
     local node = spec.cabPeekCameraNode
     local camera = spec.cabPeekCamera
     if node ~= nil and camera ~= nil then
-        setTranslation(node, camera.transX or 0, camera.transY or 0, camera.transZ or 0)
+        local translation = spec.cabPeekOriginalTranslation
+        if translation ~= nil then
+            setTranslation(node, translation[1] or 0, translation[2] or 0, translation[3] or 0)
+        else
+            setTranslation(node, camera.transX or 0, camera.transY or 0, camera.transZ or 0)
+        end
         proWorkCamera.refreshCameraPose(camera)
     end
 
     spec.cabPeekCameraNode = nil
     spec.cabPeekCamera = nil
+    spec.cabPeekOriginalTranslation = nil
     spec.cabPeekLean = 0
 end
 
@@ -732,6 +889,11 @@ function proWorkCamera.updateCabPeek(spec, camera, dt)
         proWorkCamera.restoreCabPeek(spec)
     end
 
+    if spec.cabPeekOriginalTranslation == nil then
+        local x, y, z = getTranslation(node)
+        spec.cabPeekOriginalTranslation = { x, y, z }
+    end
+
     spec.cabPeekCameraNode = node
     spec.cabPeekCamera = camera
     local isCabPeekActive = spec.cabPeekHoldPressed == true or spec.cabPeekToggleActive == true
@@ -743,11 +905,17 @@ function proWorkCamera.updateCabPeek(spec, camera, dt)
         newLean = 0
     end
 
+    if newLean == 0 and not isCabPeekActive then
+        proWorkCamera.restoreCabPeek(spec)
+        return
+    end
+
+    local baseTranslation = spec.cabPeekOriginalTranslation
+    local baseX = baseTranslation ~= nil and baseTranslation[1] or camera.transX or 0
+    local baseY = baseTranslation ~= nil and baseTranslation[2] or camera.transY or 0
+    local baseZ = baseTranslation ~= nil and baseTranslation[3] or camera.transZ or 0
     local lookYaw = normalizePi((camera.rotY or 0) - (camera.origRotY or 0))
     local offset = CAB_PEEK_OFFSET_Z * newLean
-    local baseX = camera.transX or 0
-    local baseY = camera.transY or 0
-    local baseZ = camera.transZ or 0
     setTranslation(node, baseX + math.sin(lookYaw) * offset, baseY, baseZ + math.cos(lookYaw) * offset)
     proWorkCamera.refreshCameraPose(camera)
 
@@ -759,11 +927,21 @@ function proWorkCamera.vehicleCameraUpdate(camera, superFunc, dt)
         superFunc(camera, dt)
     end
 
-    if camera == nil or camera.vehicle == nil then
+    if camera == nil or camera.vehicle == nil or camera.vehicle.isClient ~= true then
         return
     end
 
-    local spec = camera.vehicle.spec_proWorkCamera
+    local vehicle = camera.vehicle
+    if vehicle.getIsActive ~= nil and not vehicle:getIsActive() then
+        return
+    end
+
+    local currentCamera = proWorkCamera.getCurrentCamera(vehicle)
+    if currentCamera ~= camera then
+        return
+    end
+
+    local spec = vehicle.spec_proWorkCamera
     if spec == nil or not spec.isEntered then
         return
     end

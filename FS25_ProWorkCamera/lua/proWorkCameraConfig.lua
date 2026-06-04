@@ -93,18 +93,6 @@ function ProWorkCameraConfig.migrateLegacyDefaults()
     if PWCGlobals.defaultOutsideRotation == 0 then
         PWCGlobals.defaultOutsideRotation = 2
     end
-    if PWCGlobals.defaultInsideReverseLook == false then
-        PWCGlobals.defaultInsideReverseLook = true
-    end
-    if PWCGlobals.defaultOutsideReverseLook == false then
-        PWCGlobals.defaultOutsideReverseLook = true
-    end
-    if PWCGlobals.defaultRearCameraEnabled == true then
-        PWCGlobals.defaultRearCameraEnabled = false
-    end
-    if PWCGlobals.defaultAutoCenter == true then
-        PWCGlobals.defaultAutoCenter = false
-    end
 end
 
 function ProWorkCameraConfig:save()

@@ -29,9 +29,9 @@
         <text name="pwc_status_keep" text="Удержание"/>
         <text name="pwc_status_on" text="Вкл."/>
         <text name="pwc_status_off" text="Выкл."/>
-        <text name="input_pwcSmoothRotationToggle" text="PWC: Toggle smooth rotation"/>
-        <text name="pwc_status_smooth" text="Smooth"/>
-        <text name="pwc_status_autocenter_short" text="AC"/>
-        <text name="pwc_status_rear_camera_short" text="Rear"/>
+        <text name="input_pwcSmoothRotationToggle" text="PWC: Переключить плавный поворот"/>
+        <text name="pwc_status_smooth" text="Плавно"/>
+        <text name="pwc_status_autocenter_short" text="АЦ"/>
+        <text name="pwc_status_rear_camera_short" text="Задн."/>
     </texts>
 </l10n>
