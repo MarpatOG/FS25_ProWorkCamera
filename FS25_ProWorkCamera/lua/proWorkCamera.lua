@@ -489,9 +489,8 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
         local factor = proWorkCamera.getSteeringFactor(self, rotationMode, dt)
         local isReverseView = proWorkCamera.isReverseView(self, camera, newRotY)
         local rotationFactor = isReverseView and PWCGlobals.cameraRotFactorReverse or PWCGlobals.cameraRotFactor
-        local steeringDelta = rotationFactor * rotationSpeed * factor * ((dt or FRAME_TIME_MS) / FRAME_TIME_MS)
+        local steeringDelta = rotationFactor * rotationSpeed * factor
         newRotY = newRotY + steeringDelta
-        spec.baseCameraRotY = newRotY
         rotationSource = "steering"
     else
         spec.lastSteeringFactor = 0
