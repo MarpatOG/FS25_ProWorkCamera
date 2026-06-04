@@ -19,6 +19,7 @@ local AUTO_CENTER_SPEED = 0.00025
 local AUTO_CENTER_DEADZONE = math.rad(1)
 local AUTO_CENTER_STEERING_EPSILON = 0.02
 local MANUAL_ROTATION_EPSILON = 0.001
+local MANUAL_CAMERA_OVERRIDE_MS = 300
 local DIRECTION_SPEED_EPSILON = 0.25
 local CAB_PEEK_SPEED = 0.0012
 local CAB_PEEK_OFFSET_Z = 0.35
@@ -152,6 +153,7 @@ function proWorkCamera:onLoad(savegame)
     spec.autoCenterTimer = 0
     spec.autoCenterStartRotY = nil
     spec.autoCenterTargetRotY = nil
+    spec.manualCameraOverrideTimer = 0
     spec.actionEvents = {}
     spec.cabPeekHoldPressed = false
     spec.cabPeekToggleActive = false
@@ -228,9 +230,11 @@ function proWorkCamera:onEnterVehicle()
     if spec ~= nil then
         spec.isEntered = true
         proWorkCamera.resetRuntime(spec)
+        proWorkCamera.sanitizeSettings(spec)
         local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
         if camera ~= nil then
-            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex, true, true)
+            local modEnabled = proWorkCamera.isModEnabled(spec)
+            proWorkCamera.initializeCameraState(self, spec, camera, cameraIndex, modEnabled, true)
         end
     end
 end
@@ -238,9 +242,12 @@ end
 function proWorkCamera:onLeaveVehicle()
     local spec = self.spec_proWorkCamera
     if spec ~= nil then
-        local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
-        if proWorkCamera.isValidCamera(self, camera, cameraIndex) and not proWorkCamera.getKeepRotationForCamera(spec, camera) then
-            proWorkCamera.resetCameraToForward(self, camera)
+        proWorkCamera.sanitizeSettings(spec)
+        if proWorkCamera.isModEnabled(spec) then
+            local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
+            if proWorkCamera.isValidCamera(self, camera, cameraIndex) and not proWorkCamera.getKeepRotationForCamera(spec, camera) then
+                proWorkCamera.resetCameraToForward(self, camera)
+            end
         end
 
         spec.isEntered = false
@@ -296,6 +303,8 @@ function proWorkCamera:actionCallback(actionName, keyStatus, callbackState, isAn
 
     if actionName == "pwcCameraCycle" and keyStatus >= 0.5 then
         proWorkCamera.cycleCameraMode(self)
+    elseif not proWorkCamera.isModEnabled(spec) and not proWorkCamera.isManualAction(actionName) then
+        return
     elseif actionName == "pwcKeepRotationHold" then
         spec.keepRotationPressed = keyStatus >= 0.5
     elseif actionName == "pwcCabPeekHold" then
@@ -340,6 +349,10 @@ function proWorkCamera.cycleCameraMode(vehicle)
         proWorkCamera.setCameraMode(spec, proWorkCamera.MODE_NORMAL, proWorkCamera.MODE_NORMAL)
     else
         proWorkCamera.setCameraMode(spec, proWorkCamera.MODE_OFF, proWorkCamera.MODE_OFF)
+    end
+
+    if not proWorkCamera.isModEnabled(spec) then
+        proWorkCamera.resetRuntime(spec)
     end
 end
 
@@ -400,6 +413,7 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
 
     proWorkCamera.sanitizeSettings(spec)
     proWorkCamera.updateStatus(spec, dt)
+    local modEnabled = proWorkCamera.isModEnabled(spec)
 
     local camera, cameraIndex = proWorkCamera.getCurrentCamera(self)
     if camera == nil then
@@ -409,10 +423,13 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
 
     local isInside = camera.isInside == true
     spec.currentCameraIsInside = isInside
-    proWorkCamera.updateDirection(self, spec, dt)
 
-    local rotationMode = isInside and spec.insideRotationMode or spec.outsideRotationMode
-    local reverseLook = spec.rearCameraEnabled and (isInside and spec.insideReverseLook or spec.outsideReverseLook)
+    if modEnabled then
+        proWorkCamera.updateDirection(self, spec, dt)
+    end
+
+    local rotationMode = modEnabled and (isInside and spec.insideRotationMode or spec.outsideRotationMode) or proWorkCamera.MODE_OFF
+    local reverseLook = modEnabled and spec.rearCameraEnabled and (isInside and spec.insideReverseLook or spec.outsideReverseLook)
     local rotationSpeed = isInside and spec.insideRotationSpeed or spec.outsideRotationSpeed
 
     if isInside
@@ -430,7 +447,7 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
     end
 
     if spec.lastCameraIndex ~= cameraIndex then
-        proWorkCamera.switchCamera(self, spec, camera, cameraIndex)
+        proWorkCamera.switchCamera(self, spec, camera, cameraIndex, modEnabled)
     end
 
     local keepRotation = spec.keepRotationPressed or (isInside and spec.keepRotationToggleInside or spec.keepRotationToggleOutside)
@@ -440,11 +457,29 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
     if hasManualRotation then
         proWorkCamera.resetAutoCenter(spec)
         proWorkCamera.resetRotationTarget(spec)
-        spec.baseCameraRotY = camera.rotY or 0
+        spec.lastSteeringFactor = 0
+        spec.manualCameraOverrideTimer = MANUAL_CAMERA_OVERRIDE_MS
         proWorkCamera.rememberCameraRotation(spec, camera, cameraIndex)
+        return
     end
 
-    if rotationMode <= 0 and not reverseLook and not keepRotation and spec.pendingLookYaw == nil and spec.targetCameraRotY == nil and not spec.autoCenterEnabled then
+    if (spec.manualCameraOverrideTimer or 0) > 0
+        and not keepRotation
+        and spec.pendingLookYaw == nil
+        and spec.targetCameraRotY == nil then
+        spec.manualCameraOverrideTimer = math.max((spec.manualCameraOverrideTimer or 0) - dt, 0)
+        spec.lastSteeringFactor = 0
+        proWorkCamera.resetAutoCenter(spec)
+        proWorkCamera.rememberCameraRotation(spec, camera, cameraIndex)
+        return
+    end
+
+    if rotationMode <= 0
+        and not reverseLook
+        and not keepRotation
+        and spec.pendingLookYaw == nil
+        and spec.targetCameraRotY == nil
+        and (not modEnabled or not spec.autoCenterEnabled) then
         proWorkCamera.rememberCameraRotation(spec, camera, cameraIndex)
         return
     end
@@ -498,12 +533,14 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
 
     if rotationSource == "smooth" then
         proWorkCamera.resetAutoCenter(spec)
-    else
+    elseif modEnabled then
         local autoCenterRotY, autoCenterApplied = proWorkCamera.updateAutoCenter(self, spec, camera, newRotY, keepRotation, dt)
         if autoCenterApplied then
             newRotY = autoCenterRotY
             rotationSource = "autoCenter"
         end
+    else
+        proWorkCamera.resetAutoCenter(spec)
     end
 
     proWorkCamera.applyCameraRotation(self, spec, camera, cameraIndex, newRotY, rotationSource, dt)
@@ -557,6 +594,26 @@ function proWorkCamera.sanitizeSettings(spec)
     spec.rearCameraEnabled = spec.rearCameraEnabled ~= false
     spec.autoCenterEnabled = spec.autoCenterEnabled == true
     spec.smoothRotationEnabled = spec.smoothRotationEnabled == true
+end
+
+function proWorkCamera.isModEnabled(spec)
+    if spec == nil then
+        return false
+    end
+
+    return (tonumber(spec.insideRotationMode) or proWorkCamera.MODE_OFF) > proWorkCamera.MODE_OFF
+        or (tonumber(spec.outsideRotationMode) or proWorkCamera.MODE_OFF) > proWorkCamera.MODE_OFF
+end
+
+function proWorkCamera.isManualAction(actionName)
+    return actionName == "pwcKeepRotationHold"
+        or actionName == "pwcKeepRotationToggle"
+        or actionName == "pwcCabPeekHold"
+        or actionName == "pwcCabPeekToggle"
+        or actionName == "pwcLookForward"
+        or actionName == "pwcLookBackward"
+        or actionName == "pwcLookLeft"
+        or actionName == "pwcLookRight"
 end
 
 function proWorkCamera.getDefaultRearCameraEnabled(vehicle)
@@ -711,10 +768,18 @@ function proWorkCamera.vehicleCameraUpdate(camera, superFunc, dt)
         return
     end
 
+    if not proWorkCamera.isModEnabled(spec)
+        and spec.cabPeekHoldPressed ~= true
+        and spec.cabPeekToggleActive ~= true
+        and (spec.cabPeekLean or 0) <= 0 then
+        proWorkCamera.restoreCabPeek(spec)
+        return
+    end
+
     proWorkCamera.updateCabPeek(spec, camera, dt or 0)
 end
 
-function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
+function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex, resetToForward)
     if spec.lastCameraIndex ~= nil
         and spec.rotationStateCameraIndex == spec.lastCameraIndex
         and spec.baseCameraRotY ~= nil
@@ -723,14 +788,14 @@ function proWorkCamera.switchCamera(vehicle, spec, camera, cameraIndex)
         if proWorkCamera.isValidCamera(vehicle, oldCamera, spec.lastCameraIndex) then
             if proWorkCamera.getKeepRotationForCamera(spec, oldCamera) then
                 oldCamera.rotY = proWorkCamera.limitCameraRotation(vehicle, oldCamera, spec.baseCameraRotY + (oldCamera.rotY or 0) - spec.lastCameraRotY)
-            else
+            elseif resetToForward then
                 proWorkCamera.resetCameraToForward(vehicle, oldCamera)
             end
         end
     end
 
     proWorkCamera.resetRuntime(spec)
-    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, true, false)
+    proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, resetToForward == true, false)
 end
 
 function proWorkCamera.initializeCameraState(vehicle, spec, camera, cameraIndex, resetToForward, resetDirectionToForward)
@@ -797,6 +862,7 @@ function proWorkCamera.resetRuntime(spec)
     spec.worldYaw = nil
     spec.lastSteeringFactor = 0
     spec.directionInitialized = false
+    spec.manualCameraOverrideTimer = 0
     proWorkCamera.resetAutoCenter(spec)
     proWorkCamera.resetSmoothRotation(spec)
 end
