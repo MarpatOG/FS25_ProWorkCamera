@@ -31,5 +31,7 @@
         <text name="pwc_status_off" text="Выкл."/>
         <text name="input_pwcSmoothRotationToggle" text="PWC: Toggle smooth rotation"/>
         <text name="pwc_status_smooth" text="Smooth"/>
+        <text name="pwc_status_autocenter_short" text="AC"/>
+        <text name="pwc_status_rear_camera_short" text="Rear"/>
     </texts>
 </l10n>

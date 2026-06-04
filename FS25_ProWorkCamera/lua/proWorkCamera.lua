@@ -148,6 +148,7 @@ function proWorkCamera:onLoad(savegame)
     spec.autoCenterTimer = 0
     spec.autoCenterStartRotY = nil
     spec.autoCenterTargetRotY = nil
+    spec.skipSmoothRotation = false
     spec.smoothRotationTargetRotY = nil
     spec.actionEvents = {}
     spec.cabPeekHoldPressed = false
@@ -403,6 +404,7 @@ function proWorkCamera:onUpdate(dt, isActiveForInput, isActiveForInputIgnoreSele
         proWorkCamera.resetRuntime(spec)
         return
     end
+    spec.skipSmoothRotation = false
 
     local isInside = camera.isInside == true
     spec.currentCameraIsInside = isInside
@@ -833,12 +835,12 @@ function proWorkCamera.getStatusText(spec)
     local smoothText = spec.smoothRotationEnabled and onText or offText
 
     return string.format(
-        "%s=%s\n%s=%s, %s=%s, %s=%s, %s=%s",
+        "%s=%s\n%s %s | %s %s | %s %s | %s %s",
         getText("pwc_status_pwc", "PWC"),
         getText(modeTextKey, modeTextFallback),
-        getText("pwc_status_autocenter", "Autocenter"),
+        getText("pwc_status_autocenter_short", "AC"),
         autoCenterText,
-        getText("pwc_status_rear_camera", "Rear Camera"),
+        getText("pwc_status_rear_camera_short", "Rear"),
         rearCameraText,
         getText("pwc_status_keep", "Keep"),
         keepText,
@@ -901,8 +903,9 @@ function proWorkCamera.resetSmoothRotation(spec)
 end
 
 function proWorkCamera.applySmoothRotation(vehicle, spec, camera, targetRotY, dt)
-    if not spec.smoothRotationEnabled then
+    if spec.skipSmoothRotation or not spec.smoothRotationEnabled then
         proWorkCamera.resetSmoothRotation(spec)
+        spec.skipSmoothRotation = false
         return proWorkCamera.limitCameraRotation(vehicle, camera, targetRotY)
     end
 
@@ -944,14 +947,10 @@ function proWorkCamera.updateAutoCenter(vehicle, spec, camera, newRotY, keepRota
         return newRotY
     end
 
-    if spec.smoothRotationEnabled then
-        spec.baseCameraRotY = targetRotY
-        return targetRotY
-    end
-
     local maxChange = AUTO_CENTER_SPEED * dt
     newRotY = newRotY + clamp(offset, -maxChange, maxChange)
     spec.baseCameraRotY = newRotY
+    spec.skipSmoothRotation = true
 
     return newRotY
 end
