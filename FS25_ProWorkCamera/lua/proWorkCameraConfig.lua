@@ -6,7 +6,7 @@ ProWorkCameraConfig = {}
 local ProWorkCameraConfig_mt = Class(ProWorkCameraConfig)
 
 PWCGlobals = {
-    configVersion = 5,
+    configVersion = 6,
     cameraRotFactor = 0.5,
     cameraRotFactorReverse = 0.3,
     cameraRotTime = 0.001,
@@ -75,12 +75,12 @@ function ProWorkCameraConfig:load()
 
     delete(xmlFile)
 
-    local needsMigration = loadedConfigVersion == nil or loadedConfigVersion < 5
+    local needsMigration = loadedConfigVersion == nil or loadedConfigVersion < 6
     if needsMigration then
         ProWorkCameraConfig.migrateLegacyDefaults()
     end
 
-    PWCGlobals.configVersion = 5
+    PWCGlobals.configVersion = 6
     if needsMigration then
         self:save()
     end
@@ -101,6 +101,9 @@ function ProWorkCameraConfig.migrateLegacyDefaults()
     end
     if PWCGlobals.defaultRearCameraEnabled == true then
         PWCGlobals.defaultRearCameraEnabled = false
+    end
+    if PWCGlobals.defaultAutoCenter == true then
+        PWCGlobals.defaultAutoCenter = false
     end
 end
 
